@@ -1,5 +1,6 @@
 package mod.pbj.item;
 
+import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -468,8 +469,17 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 
 	@Override
 	public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot pEquipmentSlot, ItemStack stack) {
-		if(getFireModeInstance(stack) == null || !getFireModeInstance(stack).isMelee()) return super.getDefaultAttributeModifiers(pEquipmentSlot);
-		return pEquipmentSlot == EquipmentSlot.MAINHAND ? getFireModeInstance(stack).getCachedAttributes() : super.getDefaultAttributeModifiers(pEquipmentSlot);
+		Multimap<Attribute, AttributeModifier> multimap = LinkedListMultimap.create();
+
+		for(
+				AttributeFeature feature : Features.getEnabledFeatures(stack, AttributeFeature.class)
+				.stream()
+				.map(enb -> (AttributeFeature)enb.feature()).toList()
+		) {
+			multimap.get(feature.baseAttribute).add(feature.modifier);
+		}
+
+		return pEquipmentSlot == EquipmentSlot.MAINHAND ? multimap : super.getDefaultAttributeModifiers(pEquipmentSlot);
 	}
 
 	@Override

@@ -2,9 +2,6 @@ package mod.pbj.feature;
 
 import com.google.gson.JsonObject;
 import com.mojang.datafixers.util.Pair;
-import java.util.*;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 import mod.pbj.attachment.Attachment;
 import mod.pbj.attachment.Attachments;
 import mod.pbj.client.effect.EffectBuilder;
@@ -16,6 +13,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public class Features {
 	private static final LRUCache<Pair<Tag, Class<? extends Feature>>, List<EnabledFeature>> selectedItemFeatureCache =
@@ -138,66 +139,29 @@ public class Features {
 
 	public static FeatureBuilder<?, ?> fromJson(JsonObject obj) {
 		String featureType = JsonUtil.getJsonString(obj, "type");
-		switch (featureType.toUpperCase(Locale.ROOT)) {
-			case "ACCURACY" -> {
-				return (new AccuracyFeature.Builder()).withJsonObject(obj);
-			}
-			case "AIMING" -> {
-				return (new AimingFeature.Builder()).withJsonObject(obj);
-			}
-			case "DAMAGE" -> {
-				return (new DamageFeature.Builder()).withJsonObject(obj);
-			}
-			case "FIREMODE" -> {
-				return (new FireModeFeature.Builder()).withJsonObject(obj);
-			}
-			case "AMMOCAPACITY" -> {
-				return (new AmmoCapacityFeature.Builder()).withJsonObject(obj);
-			}
-			case "RELOAD" -> {
-				return (new ReloadFeature.Builder()).withJsonObject(obj);
-			}
-			case "MUZZLEFLASH" -> {
-				return (new MuzzleFlashFeature.Builder()).withJsonObject(obj);
-			}
-			case "PARTVISIBILITY" -> {
-				return (new PartVisibilityFeature.Builder()).withJsonObject(obj);
-			}
-			case "PIP" -> {
-				return (new PipFeature.Builder()).withJsonObject(obj);
-			}
-			case "RECOIL" -> {
-				return (new RecoilFeature.Builder()).withJsonObject(obj);
-			}
-			case "RETICLE" -> {
-				return (new ReticleFeature.Builder()).withJsonObject(obj);
-			}
-			case "SOUND" -> {
-				return (new SoundFeature.Builder()).withJsonObject(obj);
-			}
-			case "SKIN" -> {
-				return (new SkinFeature.Builder()).withJsonObject(obj);
-			}
-			case "DEFENSE" -> {
-				return (new DefenseFeature.Builder()).withJsonObject(obj);
-			}
-			case "BULLETMODIFIER" -> {
-				return new BulletModifierFeature.Builder().withJsonObject(obj);
-			}
-			case "AMMOOVERRIDE" -> {
-				return new AmmoOverrideFeature.Builder().withJsonObject(obj);
-			}
-			case "SLOT" -> {
-				return (new SlotFeature.Builder()).withJsonObject(obj);
-			}
-			case "ACTIVEMUZZLE" -> {
-				return (new ActiveMuzzleFeature.Builder()).withJsonObject(obj);
-			}
-			case "ADSSPEED" -> {
-				return (new AdsSpeedFeature.Builder()).withJsonObject(obj);
-			}
+		return switch (featureType.toUpperCase(Locale.ROOT)) {
+			case "ACCURACY" -> (new AccuracyFeature.Builder()).withJsonObject(obj);
+			case "AIMING" -> (new AimingFeature.Builder()).withJsonObject(obj);
+			case "DAMAGE" -> (new DamageFeature.Builder()).withJsonObject(obj);
+			case "FIREMODE" -> (new FireModeFeature.Builder()).withJsonObject(obj);
+			case "AMMOCAPACITY" -> (new AmmoCapacityFeature.Builder()).withJsonObject(obj);
+			case "RELOAD" -> (new ReloadFeature.Builder()).withJsonObject(obj);
+			case "MUZZLEFLASH" -> (new MuzzleFlashFeature.Builder()).withJsonObject(obj);
+			case "PARTVISIBILITY" -> (new PartVisibilityFeature.Builder()).withJsonObject(obj);
+			case "PIP" -> (new PipFeature.Builder()).withJsonObject(obj);
+			case "RECOIL" -> (new RecoilFeature.Builder()).withJsonObject(obj);
+			case "RETICLE" -> (new ReticleFeature.Builder()).withJsonObject(obj);
+			case "SOUND" -> (new SoundFeature.Builder()).withJsonObject(obj);
+			case "SKIN" -> (new SkinFeature.Builder()).withJsonObject(obj);
+			case "DEFENSE" -> (new DefenseFeature.Builder()).withJsonObject(obj);
+			case "BULLETMODIFIER" -> new BulletModifierFeature.Builder().withJsonObject(obj);
+			case "AMMOOVERRIDE" -> new AmmoOverrideFeature.Builder().withJsonObject(obj);
+			case "SLOT" -> (new SlotFeature.Builder()).withJsonObject(obj);
+			case "ACTIVEMUZZLE" -> (new ActiveMuzzleFeature.Builder()).withJsonObject(obj);
+			case "ADSSPEED" -> (new AdsSpeedFeature.Builder()).withJsonObject(obj);
+			case "ATTRIBUTE" -> (new AttributeFeature.Builder()).withJsonObject(obj);
 			default -> throw new IllegalArgumentException("Invalid feature type: " + featureType);
-		}
+		};
 	}
 
 	public record EnabledFeature(Feature feature, ItemStack ownerStack, String ownerPath) {

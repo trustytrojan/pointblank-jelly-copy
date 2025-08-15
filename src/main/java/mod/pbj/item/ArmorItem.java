@@ -4,9 +4,6 @@ import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
 import com.google.gson.JsonObject;
-import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import mod.pbj.Nameable;
 import mod.pbj.attachment.Attachment;
 import mod.pbj.attachment.AttachmentCategory;
@@ -55,6 +52,10 @@ import software.bernie.geckolib.animatable.SingletonGeoAnimatable;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class ArmorItem extends net.minecraft.world.item.ArmorItem
 	implements Equipable, Nameable, ScriptHolder, Craftable, AttachmentHost, GeoItem, SlotFeature.SlotHolder {
@@ -330,6 +331,14 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 
 	public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot pEquipmentSlot, ItemStack stack) {
 		Multimap<Attribute, AttributeModifier> multimap = LinkedListMultimap.create(this.defaultModifiers);
+
+		for(
+				AttributeFeature feature : Features.getEnabledFeatures(stack, AttributeFeature.class)
+				.stream()
+				.map(enb -> (AttributeFeature)enb.feature()).toList()
+		) {
+			multimap.get(feature.baseAttribute).add(feature.modifier);
+		}
 
 		multimap.get(Attributes.ARMOR)
 			.add(new AttributeModifier(
