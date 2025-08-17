@@ -8,6 +8,7 @@ import mod.pbj.util.HitboxHelper;
 import mod.pbj.util.MiscUtil;
 import mod.pbj.util.SimpleHitResult;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,7 +21,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -31,7 +33,7 @@ import net.minecraftforge.network.PacketDistributor;
 
 import static mod.pbj.item.GunItem.getItemStackId;
 
-public class ProjectileBulletEntity extends AbstractHurtingProjectile {
+public class ProjectileBulletEntity extends Projectile {
 	public static final EntityType<ProjectileBulletEntity> TYPE;
 	private int correlationId;
 	public float speed;
@@ -58,12 +60,10 @@ public class ProjectileBulletEntity extends AbstractHurtingProjectile {
 
 	public ProjectileBulletEntity(
 		EntityType<ProjectileBulletEntity> entityType, double x, double y, double z, Level world) {
-		super(entityType, x, y, z, 0, 0, 0, world);
-	}
-
-	public ProjectileBulletEntity(EntityType<ProjectileBulletEntity> entityType, LivingEntity shooter, Level world) {
-		super(entityType, shooter, 0, 0, 0, world);
-	}
+		super(entityType, world);
+		this.moveTo(x, y, z, this.getYRot(), this.getXRot());
+		this.reapplyPosition();
+    }
 
 	public boolean checkLeftOwner() {
 		Entity entity = this.getOwner();
@@ -81,10 +81,65 @@ public class ProjectileBulletEntity extends AbstractHurtingProjectile {
 		return true;
 	}
 
+	protected boolean canHitEntity(Entity pTarget) {
+		return super.canHitEntity(pTarget) && !pTarget.noPhysics;
+	}
+
+	public boolean isPickable() {
+		return true;
+	}
+
+	public float getPickRadius() {
+		return 1.0F;
+	}
+
+	public boolean shouldRenderAtSqrDistance(double pDistance) {
+		double d0 = this.getBoundingBox().getSize() * 4.0D;
+		if (Double.isNaN(d0)) {
+			d0 = 4.0D;
+		}
+
+		d0 *= 64.0D;
+		return pDistance < d0 * d0;
+	}
+
+	@Override
+	protected void defineSynchedData() {
+
+	}
+
 	@Override
 	public void tick() {
-		super.tick();
-		this.addDeltaMovement(new Vec3(0, -bulletGravity, 0));
+		Entity entity = this.getOwner();
+		if (this.level().isClientSide || (entity == null || !entity.isRemoved()) && this.level().hasChunkAt(this.blockPosition())) {
+			super.tick();
+
+			HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+			if (hitresult.getType() != HitResult.Type.MISS && !net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, hitresult)) {
+				this.onHit(hitresult);
+			}
+
+			this.checkInsideBlocks();
+			Vec3 vec3 = this.getDeltaMovement();
+			double d0 = this.getX() + vec3.x;
+			double d1 = this.getY() + vec3.y;
+			double d2 = this.getZ() + vec3.z;
+			ProjectileUtil.rotateTowardsMovement(this, 0.2F);
+			float f = 0.95f;
+			if (this.isInWater()) {
+				for(int i = 0; i < 4; ++i) {
+					this.level().addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
+				}
+
+				f = 0.8F;
+			}
+
+			this.setDeltaMovement(vec3.scale(f));
+			this.addDeltaMovement(new Vec3(0, -bulletGravity, 0));
+			this.setPos(d0, d1, d2);
+		} else {
+			this.discard();
+		}
 	}
 
 	public ProjectileBulletEntity(
@@ -99,6 +154,8 @@ public class ProjectileBulletEntity extends AbstractHurtingProjectile {
 		int correlationId) {
 		this(TYPE, shooter.getX(), shooter.getEyeY() - (double)0.1F, shooter.getZ(), world);
 		this.setOwner(shooter);
+		this.setRot(shooter.getYRot(), shooter.getXRot());
+
 		this.damage = damage;
 		this.speed = speed;
 		this.shotCount = shotCount;

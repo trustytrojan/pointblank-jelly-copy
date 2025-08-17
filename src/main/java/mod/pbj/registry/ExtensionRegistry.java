@@ -4,31 +4,20 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import cpw.mods.jarhandling.SecureJar;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.*;
-import java.util.function.Supplier;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
-import javax.annotation.Nullable;
 import mod.pbj.InvalidExtensionComponentException;
 import mod.pbj.InvalidExtensionException;
 import mod.pbj.PointBlankJelly;
 import mod.pbj.client.effect.EffectBuilder;
 import mod.pbj.compat.playeranimator.PlayerAnimationBuilder;
 import mod.pbj.entity.EntityBuilder;
+import mod.pbj.item.ArmorItem;
+import mod.pbj.item.AttachmentItem;
 import mod.pbj.item.GunItem;
 import mod.pbj.item.ItemBuilder;
 import mod.pbj.script.ScriptParser;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import net.minecraft.server.packs.repository.Pack;
@@ -48,6 +37,19 @@ import net.minecraftforge.resource.DelegatingPackResources;
 import net.minecraftforge.resource.PathPackResources;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import javax.annotation.Nullable;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.function.Supplier;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 public class ExtensionRegistry {
 	private static final Logger LOGGER = LogManager.getLogger("pointblank");
@@ -96,7 +98,7 @@ public class ExtensionRegistry {
 				}
 
 				public void listResources(
-					PackType type, String namespace, String path, PackResources.ResourceOutput resourceOutput) {
+					PackType type, String namespace, String path, ResourceOutput resourceOutput) {
 					super.listResources(type, namespace, path, resourceOutput);
 				}
 			});
@@ -193,8 +195,66 @@ public class ExtensionRegistry {
 								   }
 							   };
 
-							   for (Supplier<Item> registeredExtensionItem : registeredExtItems) {
-								   output.accept(registeredExtensionItem.get());
+							   var sortedExtItems = registeredExtItems.stream().map(Supplier::get).sorted(
+									   (item, item2) -> {
+										   var eq = 0;
+										   if(item == item2) return eq;
+										   if(item instanceof AttachmentItem) {
+											   eq--;
+										   }
+										   if(item2 instanceof AttachmentItem) {
+											   eq++;
+										   }
+
+										   return eq;
+									   }
+							   ).sorted(
+									   (item, item2) -> {
+										   var eq = 0;
+										   ArmorItem armorItem = null;
+										   ArmorItem armorItem2 = null;
+										   if(item == item2) return eq;
+										   if(item instanceof ArmorItem armor) {
+											   eq--;
+											   armorItem = armor;
+										   }
+										   if(item2 instanceof ArmorItem armor2) {
+											   eq++;
+											   armorItem2 = armor2;
+										   }
+										   if(armorItem != null && armorItem2 != null) {
+											   if(armorItem.getDefense() < armorItem2.getDefense()) eq--;
+											   if(armorItem.getDefense() > armorItem2.getDefense()) eq++;
+										   }
+
+										   return eq;
+									   }
+							   ).sorted(
+
+									   (item, item2) -> {
+										   var eq = 0;
+										   GunItem gunItem = null;
+										   GunItem gunItem2 = null;
+										   if(item == item2) return eq;
+										   if(item instanceof GunItem gun) {
+											   eq--;
+											   gunItem = gun;
+										   }
+										   if(item2 instanceof GunItem gun2) {
+											   eq++;
+											   gunItem2 = gun2;
+										   }
+										   if(gunItem != null && gunItem2 != null) {
+											   if(gunItem.getDamage() < gunItem2.getDamage()) eq--;
+											   if(gunItem.getDamage() > gunItem2.getDamage()) eq++;
+										   }
+
+										   return eq;
+									   }
+							   );
+
+							   for (Item registeredExtensionItem : sortedExtItems.toList()) {
+								   output.accept(registeredExtensionItem);
 							   }
 						   })
 						   .build());
@@ -214,7 +274,7 @@ public class ExtensionRegistry {
 			for (Path entry : stream) {
 				if (Files.isDirectory(entry)) {
 					try {
-						Extension extension = ExtensionRegistry.Extension.fromPath(entry);
+						Extension extension = Extension.fromPath(entry);
 						if (extension != null) {
 							extensions.add(extension);
 						}
@@ -223,7 +283,7 @@ public class ExtensionRegistry {
 					}
 				} else if (entry.toString().endsWith(".zip")) {
 					try {
-						Extension extension = ExtensionRegistry.Extension.fromZipPath(entry);
+						Extension extension = Extension.fromZipPath(entry);
 						if (extension != null) {
 							extensions.add(extension);
 						}

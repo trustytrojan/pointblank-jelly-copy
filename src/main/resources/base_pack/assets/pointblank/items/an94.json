@@ -5,7 +5,6 @@
     "compatibleAmmo": ["ammocreative", "ammo545"],
     "damage": 6.0,
     "rpm": 650,
-    "fireModes": ["SINGLE", "AUTOMATIC"],
     "fireSound": "an94",
     "animationType": "rifle",
     "defaultAttachments": [],
@@ -84,10 +83,36 @@
         "fireModes": [
           {
             "name": "burst",
-            "displayName": "BURST",
+            "displayName": "label.pointblank.fireMode.burst",
             "type": "BURST",
             "rpm": 1200,
-            "count": 2,
+            "burstShots": 2,
+            "damage": 6.0,
+            "fireAnimations": [
+              {
+                "name": "animation.model.fire",
+                "duration": 1500
+              }
+            ]
+          },
+          {
+            "name": "single",
+            "displayName": "label.pointblank.fireMode.single",
+            "type": "SINGLE",
+            "rpm": 650,
+            "damage": 6.0,
+            "fireAnimations": [
+              {
+                "name": "animation.model.fire",
+                "duration": 1500
+              }
+            ]
+          },
+          {
+            "name": "automatic",
+            "displayName": "label.pointblank.fireMode.automatic",
+            "type": "AUTOMATIC",
+            "rpm": 650,
             "damage": 6.0,
             "fireAnimations": [
               {
