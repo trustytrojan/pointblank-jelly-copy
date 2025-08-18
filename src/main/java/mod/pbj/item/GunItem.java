@@ -829,9 +829,10 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 								}
 							}));
 
-		controllers.add(new BlendingAnimationController<>(this, "active", 0, false, state -> {
-			return state.setAndContinue(RAW_ANIMATION_ACTIVE);
-		}));
+		//TODO: Fix active animations later, currently cause bugs with other animations
+		//controllers.add(new BlendingAnimationController<>(this, "active", 0, false, state -> {
+		//	return state.setAndContinue(RAW_ANIMATION_ACTIVE);
+		//}));
 
 		for (GunStateAnimationController reloadAnimationController : this.createReloadAnimationControllers()) {
 			controllers.add(reloadAnimationController);

@@ -2,7 +2,7 @@
     "name": "ak47",
     "type": "Gun",
     "maxAmmoCapacity": 30,
-    "compatibleAmmo": ["ammo545","ammocreative"],
+    "compatibleAmmo": ["ammo762","ammocreative"],
     "damage": 6,
     "rpm": 650,
     "adsSpeed": 450,
