@@ -240,6 +240,18 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	private final AnimationType animationType;
 	private ResourceLocation firstPersonFallbackAnimations;
 	private final String thirdPersonFallbackAnimations;
+	public boolean useAdvancedRecoil = false;
+
+	public double verticalAmplitude = 1.0;
+	public double verticalRecovery = 1.0;
+	public double verticalSmoothness = 1.0;
+
+	public double horizontalAmplitude = 1.0;
+	public double horizontalRecovery = 1.0;
+	public double horizontalSmoothness = 1.0;
+	public double horizontalRandomness = 0.0;
+
+	public String recoilPattern = "default";
 	@Nullable private Script script = null;
 
 	public GunItem(Builder builder, String namespace) {
@@ -252,6 +264,15 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 			this.modelResourceLocation = ResourceLocation.fromNamespaceAndPath(namespace, this.name);
 		}
 
+		this.useAdvancedRecoil = builder.useAdvancedRecoil;
+		this.verticalAmplitude = builder.verticalAmplitude;
+		this.verticalRecovery = builder.verticalRecovery;
+		this.verticalSmoothness = builder.verticalSmoothness;
+		this.horizontalAmplitude = builder.horizontalAmplitude;
+		this.horizontalRecovery = builder.horizontalRecovery;
+		this.horizontalSmoothness = builder.horizontalSmoothness;
+		this.horizontalRandomness = builder.horizontalRandomness;
+		this.recoilPattern = builder.recoilPattern;
 		this.modelScale = builder.modelScale;
 		this.tradePrice = builder.tradePrice;
 		this.tradeLevel = builder.tradeLevel;
@@ -2007,10 +2028,27 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	public GunClientState createState(UUID stateId) {
 		GunClientState state = new GunClientState(stateId, this);
 		LOGGER.debug("Creating state {}", stateId);
-		state.setAnimationController(
-			"playerRecoil",
-			new PlayerRecoilController(
-				this.viewRecoilAmplitude, this.viewRecoilMaxPitch, (double)this.viewRecoilDuration));
+
+        // Lógica para adicionar o controlador de recuo principal
+        if (this.useAdvancedRecoil) {
+            // Se o recuo avançado estiver habilitado, adicione APENAS ele.
+            state.setAnimationController(
+                "advancedRecoil",
+                new AdvancedRecoilController(
+                    this.verticalAmplitude, this.verticalRecovery, this.verticalSmoothness,
+                    this.horizontalAmplitude, this.horizontalRecovery, this.horizontalSmoothness,
+                    this.horizontalRandomness, this.recoilPattern
+                )
+            );
+            LOGGER.debug("AdvancedRecoilController added for state {}", stateId);
+        } else {
+            // Se o recuo avançado NÃO estiver habilitado, adicione o PlayerRecoilController padrão.
+            state.setAnimationController(
+                "playerRecoil",
+                new PlayerRecoilController(
+                    this.viewRecoilAmplitude, this.viewRecoilMaxPitch, (double)this.viewRecoilDuration));
+            LOGGER.debug("PlayerRecoilController added for state {}", stateId);
+        }
 		state.setAnimationController(
 			"shake",
 			new ViewShakeAnimationController(
@@ -2800,6 +2838,15 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		private Supplier<SoundEvent> targetLockedSound;
 		private Supplier<SoundEvent> targetStartLockingSound;
 		private boolean isAimingEnabled = true;
+        public boolean useAdvancedRecoil = false; // Valor padrão
+        public double verticalAmplitude = 0.0;
+        public double verticalRecovery = 0.0;
+        public double verticalSmoothness = 0.0;
+        public double horizontalAmplitude = 0.0;
+        public double horizontalRecovery = 0.0;
+        public double horizontalSmoothness = 0.0;
+        public double horizontalRandomness = 0.0;
+        public String recoilPattern = "random"; // Valor padrão
 		private double aimingCurveX = 0.0F;
 		private double aimingCurveY = -0.07;
 		private double aimingCurveZ = 0.3;
@@ -2851,6 +2898,20 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 			this.defaultAttachments = new ArrayList<>();
 			this.reloadEffectControllers = new ArrayList<>();
 			this.extension = extension;
+		}
+        public Builder withAdvancedRecoil(double verticalAmplitude, double verticalRecovery, double verticalSmoothness,
+                                        double horizontalAmplitude, double horizontalRecovery, double horizontalSmoothness,
+                                        double horizontalRandomness, String pattern) {
+            this.useAdvancedRecoil = true;
+            this.verticalAmplitude = verticalAmplitude;
+            this.verticalRecovery = verticalRecovery;
+            this.verticalSmoothness = verticalSmoothness;
+            this.horizontalAmplitude = horizontalAmplitude;
+            this.horizontalRecovery = horizontalRecovery;
+            this.horizontalSmoothness = horizontalSmoothness;
+            this.horizontalRandomness = horizontalRandomness;
+            this.recoilPattern = pattern;
+            return this;
 		}
 		public Builder() {
 			this(new ExtensionRegistry.Extension("pointblank", Path.of("pointblank"), "pointblank"));
@@ -3537,6 +3598,35 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 				String targetLockedSoundName = targetLockedSoundElem.getAsString();
 				this.withTargetLockedSound((() -> SoundRegistry.getSoundEvent(targetLockedSoundName)));
 			}
+            // Leitura das configurações de recuo avançado
+            if (obj.has("advancedRecoil")) {
+                JsonObject advancedRecoil = obj.getAsJsonObject("advancedRecoil");
+
+                // Ativa o controle de recuo avançado
+                builder.useAdvancedRecoil = true;
+
+                // Leitura vertical
+                if (advancedRecoil.has("vertical")) {
+                    JsonObject vertical = advancedRecoil.getAsJsonObject("vertical");
+                    builder.verticalAmplitude = getDoubleOrDefault(vertical, "amplitude", 0.0);
+                    builder.verticalRecovery = getDoubleOrDefault(vertical, "recovery", 0.0);
+                    builder.verticalSmoothness = getDoubleOrDefault(vertical, "smoothness", 0.0);
+                }
+
+                // Leitura horizontal
+                if (advancedRecoil.has("horizontal")) {
+                    JsonObject horizontal = advancedRecoil.getAsJsonObject("horizontal");
+                    builder.horizontalAmplitude = getDoubleOrDefault(horizontal, "amplitude", 0.0);
+                    builder.horizontalRecovery = getDoubleOrDefault(horizontal, "recovery", 0.0);
+                    builder.horizontalSmoothness = getDoubleOrDefault(horizontal, "smoothness", 0.0);
+                    builder.horizontalRandomness = getDoubleOrDefault(horizontal, "randomness", 0.0);
+                }
+
+                // Padrão
+                if (advancedRecoil.has("pattern")) {
+                    builder.recoilPattern = advancedRecoil.get("pattern").getAsString();
+                }
+            }
 
 			JsonElement targetStartLockingSoundElem = obj.get("targetStartLockingSound");
 			if (targetStartLockingSoundElem != null && !targetStartLockingSoundElem.isJsonNull()) {
@@ -3753,6 +3843,15 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 
 			return this;
 		}
+        private static double getDoubleOrDefault(JsonObject obj, String key, double defaultValue) {
+            if (obj.has(key)) {
+                JsonElement element = obj.get(key);
+                if (element != null && !element.isJsonNull()) {
+                    return element.getAsDouble();
+                }
+            }
+            return defaultValue;
+        }
 
 		@Override
 		public @org.jetbrains.annotations.Nullable Script getScript() {
