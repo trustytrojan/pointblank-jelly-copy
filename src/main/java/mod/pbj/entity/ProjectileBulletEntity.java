@@ -8,6 +8,7 @@ import mod.pbj.util.HitboxHelper;
 import mod.pbj.util.MiscUtil;
 import mod.pbj.util.SimpleHitResult;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -15,6 +16,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -194,7 +197,7 @@ public class ProjectileBulletEntity extends Projectile {
 		HitResult.Type hitresult$type = pResult.getType();
 		if (hitresult$type == HitResult.Type.ENTITY) {
 			this.onHitEntity((EntityHitResult)pResult);
-			this.level().gameEvent(GameEvent.PROJECTILE_LAND, pResult.getLocation(), GameEvent.Context.of(this, (BlockState)null));
+			this.level().gameEvent(GameEvent.PROJECTILE_LAND, pResult.getLocation(), GameEvent.Context.of(this, null));
 		} else if (hitresult$type == HitResult.Type.BLOCK) {
 			BlockHitResult blockhitresult = (BlockHitResult)pResult;
 			this.onHitBlock(blockhitresult);
@@ -246,6 +249,34 @@ public class ProjectileBulletEntity extends Projectile {
 			level().getBlockState(pResult.getBlockPos()).getSoundType().getHitSound(),
 			1f / shotCount,
 			1.2F / (this.random.nextFloat() * 0.2F + 0.9F));
+
+		RandomSource source = RandomSource.create();
+		double d0 = pResult.getLocation().x;
+		double d1 = pResult.getLocation().y;
+		double d2 = pResult.getLocation().z;
+		double d3 = d0 - (double)pResult.getBlockPos().getX() - 0.5D;
+		double d5 = d2 - (double)pResult.getBlockPos().getZ() - 0.5D;
+		double d6 = Math.max(Math.abs(d3), Math.abs(d5));
+		d0 = (double)pResult.getBlockPos().getX() + 0.5D + d3 / d6 * 0.5D;
+		d2 = (double)pResult.getBlockPos().getZ() + 0.5D + d5 / d6 * 0.5D;
+		float f = (float)Mth.ceil(this.damage);
+		double d4 = Math.min(0.2F + f / 15.0F, 2.5D);
+		int i = (int)(15.0D * d4);
+
+		if(level() instanceof ServerLevel sv)
+			for (int j = 0; j < i; j++) {
+				sv.sendParticles(
+						new BlockParticleOption(ParticleTypes.BLOCK, blockState).setPos(pResult.getBlockPos()),
+						d0,
+						d1,
+						d2,
+						1,
+						source.nextBoolean() ? source.nextDouble() / 4 : -source.nextDouble() / 4,
+						((double) j / i) / 2.0D,
+						source.nextBoolean() ? source.nextDouble() / 4 : -source.nextDouble() / 4,
+						0.15
+				);
+			}
 	}
 
 	@Override

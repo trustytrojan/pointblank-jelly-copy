@@ -788,13 +788,6 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		return !getFireModeInstance(stack).isMelee();
 	}
 
-	public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-		if (hasFunction("onEntitySwing"))
-			return (boolean)invokeFunction("onEntitySwing", stack, entity);
-
-		return !getFireModeInstance(stack).isMelee();
-	}
-
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 		controllers.add((new BlendingAnimationController<>(this, "walking", 2, false, (state) -> PlayState.STOP))
 							.withTransition("animation.model.standing", "animation.model.walking", 2, false)

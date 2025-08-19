@@ -3,7 +3,7 @@
     "type": "Gun",
     "maxAmmoCapacity": 12,
     "compatibleAmmo": ["ammo45acp","ammocreative"],
-    "damage": 4,
+    "damage": 5,
     "rpm": 800,
     "fireSound": "p30l",
     "animationType": "pistol",
@@ -84,6 +84,19 @@
             "type": "FireMode",
             "fireModes": [
                 {
+                    "name": "single",
+                    "displayName": "label.pointblank.fireMode.single",
+                    "type": "SINGLE",
+                    "rpm": 800,
+                    "damage": 5.0,
+                    "fireAnimations": [
+                        {
+                            "name": "animation.model.fire",
+                            "duration": 50
+                        }
+                    ]
+                },
+                {
                     "name": "stealth",
                     "displayName": "STEALTH",
                     "type": "SINGLE",
@@ -93,19 +106,6 @@
                         {
                             "name": "animation.model.firestealth",
                             "duration": 500
-                        }
-                    ]
-                },
-                {
-                    "name": "single",
-                    "displayName": "label.pointblank.fireMode.single",
-                    "type": "SINGLE",
-                    "rpm": 800,
-                    "damage": 4.0,
-                    "fireAnimations": [
-                        {
-                            "name": "animation.model.fire",
-                            "duration": 50
                         }
                     ]
                 }
