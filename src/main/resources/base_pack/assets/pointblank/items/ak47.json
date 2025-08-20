@@ -20,10 +20,21 @@
         "underbarrel",
         "ak47_skins"
     ],
-    "gunRecoilInitialAmplitude" : 0.8,
-    "shakeRecoilAmplitude" : 0.35,
-    "shakeRecoilSpeed" : 2,
-    "viewRecoilAmplitude" : 1.6,
+    "advancedRecoil": {
+        "enabled": true,
+        "vertical": {
+            "amplitude": 1.3,
+            "recovery": 0.28,
+            "smoothness": 0.08
+        },
+        "horizontal": {
+            "amplitude": 0.6,
+            "recovery": 0.35, 
+            "smoothness": 0.1,
+            "randomness": 0.2
+        },
+        "pattern": "pull_right"
+    },
     "phasedReloads": [
         {
             "phase": "RELOADING",
