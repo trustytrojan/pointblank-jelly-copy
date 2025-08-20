@@ -15,7 +15,7 @@ public class AdvancedRecoilController implements GunStateListener {
     // Se o jogador mover a mira para baixo mais do que este valor (em graus) em relação ao ponto base,
     // o ponto base será redefinido para a nova posição.
     private static final double BASELINE_RESET_THRESHOLD = 5.0;
-    // --- FIM ---
+    // ------
 
     // Parâmetros de configuração
     private final double verticalAmplitude;
@@ -38,6 +38,10 @@ public class AdvancedRecoilController implements GunStateListener {
     private float burstStartYaw;
     private boolean isInBurst = false;
 
+    // NOVAS VARIÁVEIS PARA SUAVIZAÇÃO
+    private double remainingKickPitch = 0;
+    private double remainingKickYaw = 0;
+    
     // Estado
     private State currentState = State.IDLE;
 
@@ -70,20 +74,23 @@ public class AdvancedRecoilController implements GunStateListener {
                 // E "perdoamos" a dívida de recuo acumulada até agora.
                 accumulatedRecoilPitch = 0;
                 
+                //These comments are just to help me remember key points
+                //but if they get in the way, I’ll keep them in a private text file instead.
                 // Fazemos o mesmo para o eixo horizontal para consistência
                 if(Math.abs(player.getYRot() - burstStartYaw) > BASELINE_RESET_THRESHOLD) {
                     burstStartYaw = player.getYRot();
                     accumulatedRecoilYaw = 0;
                 }
             }
-            // --- FIM DA NOVA LÓGICA ---
+            // --- FIM ---
         }
 
         double verticalKick = -verticalAmplitude;
         double horizontalKick = calculateHorizontalRecoil();
 
-        player.setXRot(player.getXRot() + (float)verticalKick);
-        player.setYRot(player.getYRot() + (float)horizontalKick);
+        // Em vez de aplicar o recuo aqui, armazene-o para suavização.
+        this.remainingKickPitch += verticalKick;
+        this.remainingKickYaw += horizontalKick;
 
         accumulatedRecoilPitch += verticalKick;
         accumulatedRecoilYaw += horizontalKick;
@@ -100,6 +107,23 @@ public class AdvancedRecoilController implements GunStateListener {
     @Override
     public void onRenderTick(LivingEntity player, GunClientState state, ItemStack itemStack,
                            ItemDisplayContext itemDisplayContext, float partialTicks) {
+        // LÓGICA DE SUAVIZAÇÃO DE RECOIL
+        if (remainingKickPitch != 0 || remainingKickYaw != 0) {
+            // Aplica 50% do recuo remanescente a cada tique. Ajuste o valor 0.5 para a sensação desejada.
+            double pitchToApply = remainingKickPitch * 0.15;
+            double yawToApply = remainingKickYaw * 0.15;
+
+            player.setXRot(player.getXRot() + (float)pitchToApply);
+            player.setYRot(player.getYRot() + (float)yawToApply);
+
+            remainingKickPitch -= pitchToApply;
+            remainingKickYaw -= yawToApply;
+
+            // Se o restante for muito pequeno, zere-o para evitar pequenos movimentos fantasmas.
+            if (Math.abs(remainingKickPitch) < 0.001) remainingKickPitch = 0;
+            if (Math.abs(remainingKickYaw) < 0.001) remainingKickYaw = 0;
+        }
+
         if (currentState != State.RESETTING) return;
 
         double pitchRecoveryThisFrame = remainingPitchToRecover * verticalSmoothness;

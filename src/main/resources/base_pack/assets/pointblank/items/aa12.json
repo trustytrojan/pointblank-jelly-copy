@@ -17,10 +17,21 @@
   "inspectAnimations": [
     { "name": "animation.model.inspect", "duration": 4120 }
   ],
-  "gunRecoilInitialAmplitude": 0.7,
-  "shakeRecoilAmplitude": 0.35,
-  "shakeRecoilSpeed": 2.0,
-  "viewRecoilAmplitude": 3.0,
+  "advancedRecoil": {
+   "enabled": true,
+   "vertical": {
+    "amplitude": 1.7,
+    "recovery": 0.65,
+    "smoothness": 0.12
+   },
+   "horizontal": {
+    "amplitude": 0.6,
+    "recovery": 0.25, 
+    "smoothness": 0.12,
+    "randomness": 0.2
+   },
+   "pattern": "pull_right"
+  },
   "features": [
     {
       "type": "MuzzleFlash",
