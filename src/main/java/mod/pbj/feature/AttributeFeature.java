@@ -13,6 +13,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -102,12 +103,41 @@ public class AttributeFeature extends ConditionalFeature {
 					UUID.randomUUID(),
 					attribute.getDescriptionId(),
 					modObj.get("amount").getAsDouble(),
-					AttributeModifier.Operation.valueOf(modObj.get("operation").getAsString().toUpperCase())
+					operationFromString(modObj.get("operation").getAsString())
 			);
 			this.withAttributeModifier(modifier);
 
 			this.withScript(JsonUtil.getJsonScript(obj));
 			return this;
+		}
+
+		public static final HashMap<AttributeModifier.Operation, String[]> modifierValues = new HashMap<>();
+		static {
+			modifierValues.put(
+					AttributeModifier.Operation.ADDITION,
+					new String[] { "add_value", "addition" }
+			);
+			modifierValues.put(
+					AttributeModifier.Operation.MULTIPLY_BASE,
+					new String[] { "add_multiplied_base", "multiply_base" }
+			);
+			modifierValues.put(
+					AttributeModifier.Operation.MULTIPLY_TOTAL,
+					new String[] { "add_multiplied_total", "multiply_total" }
+			);
+		}
+		//Provides a cross-version method for getting the operation from a string
+		public static AttributeModifier.Operation operationFromString(String str) {
+			final AttributeModifier.Operation[] fop = {null};
+			modifierValues.forEach((op, strArr) -> {
+				for(var key : strArr) {
+					if(str.trim().equalsIgnoreCase(key)) {
+						fop[0] = op;
+						return;
+					}
+				}
+			});
+			return fop[0];
 		}
 
 		public AttributeFeature build(FeatureProvider featureProvider) {
