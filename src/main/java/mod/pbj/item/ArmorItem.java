@@ -356,8 +356,11 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		return pEquipmentSlot == this.type.getSlot() ? multimap : super.getDefaultAttributeModifiers(pEquipmentSlot);
 	}
 
-	public void appendHoverText(
-		ItemStack pStack, @Nullable Level pLevel, List<Component> pTooltipComponents, TooltipFlag pIsAdvanced) {}
+	public void appendHoverText(ItemStack pStack, @Nullable Level pLevel, List<Component> pTooltipComponents, TooltipFlag pIsAdvanced) {
+		for(var descFeature : Features.getEnabledFeatures(pStack, DescriptionFeature.class).stream().map(Features.EnabledFeature::feature).toList()) {
+			pTooltipComponents.add(((DescriptionFeature)descFeature).getMutableDescription());
+		}
+	}
 
 	public int getDefaultTooltipHideFlags(@NotNull ItemStack stack) {
 		return 2;

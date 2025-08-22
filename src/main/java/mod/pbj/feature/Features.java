@@ -137,31 +137,28 @@ public class Features {
 		return result;
 	}
 
+	@SuppressWarnings("unchecked")
+	public static List<Pair<String, Supplier<FeatureBuilder<?, ?>>>> getFeatureBuilders() {
+		return Arrays.stream(FeatureTypeRegistry.class.getDeclaredFields()).filter(field -> {
+			try {
+				return field.get(null) instanceof Supplier<?>;
+			} catch (IllegalAccessException ignored) {return false;}
+		}).map(field -> {
+			try {
+				return Pair.of(field.getName(), (Supplier<FeatureBuilder<?, ?>>) field.get(null));
+			} catch (IllegalAccessException ignored) {return Pair.of((String)null, (Supplier<FeatureBuilder<?, ?>>) null);} //Should be impossible unless a feature field is private / protected
+		}).toList();
+	}
+
 	public static FeatureBuilder<?, ?> fromJson(JsonObject obj) {
 		String featureType = JsonUtil.getJsonString(obj, "type");
-		return switch (featureType.toUpperCase(Locale.ROOT)) {
-			case "ACCURACY" -> (new AccuracyFeature.Builder()).withJsonObject(obj);
-			case "AIMING" -> (new AimingFeature.Builder()).withJsonObject(obj);
-			case "DAMAGE" -> (new DamageFeature.Builder()).withJsonObject(obj);
-			case "FIREMODE" -> (new FireModeFeature.Builder()).withJsonObject(obj);
-			case "AMMOCAPACITY" -> (new AmmoCapacityFeature.Builder()).withJsonObject(obj);
-			case "RELOAD" -> (new ReloadFeature.Builder()).withJsonObject(obj);
-			case "MUZZLEFLASH" -> (new MuzzleFlashFeature.Builder()).withJsonObject(obj);
-			case "PARTVISIBILITY" -> (new PartVisibilityFeature.Builder()).withJsonObject(obj);
-			case "PIP" -> (new PipFeature.Builder()).withJsonObject(obj);
-			case "RECOIL" -> (new RecoilFeature.Builder()).withJsonObject(obj);
-			case "RETICLE" -> (new ReticleFeature.Builder()).withJsonObject(obj);
-			case "SOUND" -> (new SoundFeature.Builder()).withJsonObject(obj);
-			case "SKIN" -> (new SkinFeature.Builder()).withJsonObject(obj);
-			case "DEFENSE" -> (new DefenseFeature.Builder()).withJsonObject(obj);
-			case "BULLETMODIFIER" -> new BulletModifierFeature.Builder().withJsonObject(obj);
-			case "AMMOOVERRIDE" -> new AmmoOverrideFeature.Builder().withJsonObject(obj);
-			case "SLOT" -> (new SlotFeature.Builder()).withJsonObject(obj);
-			case "ACTIVEMUZZLE" -> (new ActiveMuzzleFeature.Builder()).withJsonObject(obj);
-			case "ADSSPEED" -> (new AdsSpeedFeature.Builder()).withJsonObject(obj);
-			case "ATTRIBUTE" -> (new AttributeFeature.Builder()).withJsonObject(obj);
-			default -> throw new IllegalArgumentException("Invalid feature type: " + featureType);
-		};
+
+		for(var pair : getFeatureBuilders()) {
+			if(featureType.equalsIgnoreCase(pair.getFirst())) {
+				return pair.getSecond().get().withJsonObject(obj);
+			}
+		}
+		throw new IllegalArgumentException("Invalid feature type: " + featureType);
 	}
 
 	public record EnabledFeature(Feature feature, ItemStack ownerStack, String ownerPath) {

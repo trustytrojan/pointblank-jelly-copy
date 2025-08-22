@@ -34,6 +34,10 @@
   },
   "features": [
     {
+      "type": "Description",
+      "text": "The real spray and pray..."
+    },
+    {
       "type": "MuzzleFlash",
       "effects": [
         { "phase": "firing", "name": "muzzle_flash_big_ex" }

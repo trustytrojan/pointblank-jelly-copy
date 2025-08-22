@@ -73,15 +73,6 @@
         "condition": { "allOf":[ { "doesNotHaveAttachmentGroup":"snipers_sights" } ] }
       },
       {
-        "type": "Slot",
-        "weight": 64,
-        "whitelist": [
-          "class:mod.pbj.item.AmmoItem",
-          "#pointblank:xm3ammo",
-          "pointblank:ammo762x51"
-        ]
-      },
-      {
         "type": "PartVisibility",
         "parts": [
           {

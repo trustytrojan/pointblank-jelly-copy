@@ -1,50 +1,56 @@
 package mod.pbj.registry;
 
-import com.electronwill.nightconfig.core.file.FileNotFoundAction;
-import com.electronwill.nightconfig.toml.TomlParser;
 import mod.pbj.PointBlankJelly;
 import mod.pbj.feature.*;
 import mod.pbj.util.InternalFiles;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public class FeatureTypeRegistry {
+
 	private static int featureTypeId;
+
 	private static final Map<Class<? extends Feature>, Integer> typeToId = new HashMap<>();
 	private static final Map<Integer, Class<? extends Feature>> idToType = new HashMap<>();
-	public static final int AIMING = registerFeatureType(AimingFeature.class);
-	public static final int PIP = registerFeatureType(PipFeature.class);
-	public static final int RETICLE = registerFeatureType(ReticleFeature.class);
-	public static final int MUZZLEFLASH = registerFeatureType(MuzzleFlashFeature.class);
-	public static final int GLOW = registerFeatureType(GlowFeature.class);
-	public static final int PARTVISIBILITY = registerFeatureType(PartVisibilityFeature.class);
-	public static final int RECOIL = registerFeatureType(RecoilFeature.class);
-	public static final int ACCURACY = registerFeatureType(AccuracyFeature.class);
-	public static final int ACTIVEMUZZLE = registerFeatureType(ActiveMuzzleFeature.class);
-	public static final int AMMOCAPACITY = registerFeatureType(AmmoCapacityFeature.class);
-	public static final int DAMAGE = registerFeatureType(DamageFeature.class);
-	public static final int SKIN = registerFeatureType(SkinFeature.class);
-	public static final int SOUND = registerFeatureType(SoundFeature.class);
-	public static final int FIREMODE = registerFeatureType(FireModeFeature.class);
-	public static final int ADSSPEED = registerFeatureType(AdsSpeedFeature.class);
-	public static final int DEFENSE = registerFeatureType(DefenseFeature.class);
-	public static final int SLOT = registerFeatureType(SlotFeature.class);
-	public static final int ATTRIBUTE = registerFeatureType(AttributeFeature.class);
 
-	private static int registerFeatureType(Class<? extends Feature> featureType) {
-		++featureTypeId;
-		if (typeToId.put(featureType, featureTypeId) != null) {
+	public static Supplier<FeatureBuilder<?, ?>> registerFeatureType(Class<? extends Feature> featureType, Supplier<FeatureBuilder<?, ?>> builderSupplier) {
+		featureTypeId++;
+		if(typeToId.put(featureType, featureTypeId) != null) {
 			throw new IllegalArgumentException("Duplicate feature type: " + featureType);
-		} else {
-			idToType.put(featureTypeId, featureType);
-			return featureTypeId;
 		}
+		idToType.put(featureTypeId, featureType);
+		return builderSupplier;
 	}
+
+	/** Keep in mind, feature builders ARE being instantiated here, but no FEATURES are <p> All FeatureBuilder fields here are also utilized in `Features` with reflection. */
+	public static final Supplier<FeatureBuilder<?, ?>> AIMING = registerFeatureType(AimingFeature.class, AimingFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> PIP = registerFeatureType(PipFeature.class, PipFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> RETICLE = registerFeatureType(ReticleFeature.class, ReticleFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> MUZZLEFLASH = registerFeatureType(MuzzleFlashFeature.class, MuzzleFlashFeature.Builder::new);
+	//public static final Supplier<FeatureBuilder<?, ?>> GLOW = registerFeatureType(GlowFeature.class, new GlowFeature); //TODO: Add glow feature and glow feature builder
+	public static final Supplier<FeatureBuilder<?, ?>> PARTVISIBILITY = registerFeatureType(PartVisibilityFeature.class, PartVisibilityFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> RECOIL = registerFeatureType(RecoilFeature.class, RecoilFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> ACCURACY = registerFeatureType(AccuracyFeature.class, AccuracyFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> ACTIVEMUZZLE = registerFeatureType(ActiveMuzzleFeature.class, ActiveMuzzleFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> RELOAD = registerFeatureType(ReloadFeature.class, ReloadFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> AMMOCAPACITY = registerFeatureType(AmmoCapacityFeature.class, AmmoCapacityFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> DAMAGE = registerFeatureType(DamageFeature.class, DamageFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> SKIN = registerFeatureType(SkinFeature.class, SkinFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> SOUND = registerFeatureType(SoundFeature.class, SoundFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> FIREMODE = registerFeatureType(FireModeFeature.class, FireModeFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> DEFENSE = registerFeatureType(DefenseFeature.class, DefenseFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> ADSSPEED = registerFeatureType(AdsSpeedFeature.class, AdsSpeedFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> ATTRIBUTE = registerFeatureType(AttributeFeature.class, AttributeFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> DESCRIPTION = registerFeatureType(DescriptionFeature.class, DescriptionFeature.Builder::new);
+	//TODO: Finish adding features
 
 	public static Map<Integer, Class<? extends Feature>> getFeatureTypes() {
 		return Collections.unmodifiableMap(idToType);
@@ -58,25 +64,41 @@ public class FeatureTypeRegistry {
 		Integer id = typeToId.get(featureType);
 		if (id == null) {
 			throw new IllegalArgumentException("Feature type not registered: " + featureType);
-		} else {
-			return id;
 		}
+		return id;
+	}
+
+	public static String writeConfig(Path configPath) {
+		try {
+			Files.createDirectories(configPath.getParent());
+			var f = Files.createFile(configPath);
+			Files.writeString(f, "false");
+		} catch (IOException ignored) {}
+		return "false";
 	}
 
 	public static void init() {
-		var cfg = new TomlParser().parse(
-			FMLPaths.CONFIGDIR.get().resolve("pointblank-common.toml").toFile(), FileNotFoundAction.READ_NOTHING);
-		boolean allowBasePackOverwrite =
-			cfg.get("allowBasePackOverwrite") != null && (boolean)cfg.get("allowBasePackOverwrite");
+		var configPath = Minecraft.getInstance().gameDirectory.toPath()
+				.resolve("pointblank")
+				.resolve("overwrite.config");
+
+		boolean allowBasePackOverwrite = false;
+		try {
+			allowBasePackOverwrite = Boolean.parseBoolean(
+					Files.exists(configPath) ? Files.readString(configPath).trim() : writeConfig(configPath)
+			);
+		} catch (IOException ignored) {}
+
 		if (!allowBasePackOverwrite) {
 			try {
 				InternalFiles.copyFolder(
-					PointBlankJelly.class.getResource("/base_pack").toURI(),
-					FMLPaths.GAMEDIR.get().resolve("pointblank").resolve("base_pack"));
+						PointBlankJelly.class.getResource("/base_pack").toURI(),
+						Minecraft.getInstance().gameDirectory.toPath().resolve("pointblank").resolve("base_pack"));
 				PointBlankJelly.LOGGER.info("Writing base_pack...");
 			} catch (IOException | URISyntaxException e) {
 				throw new RuntimeException(e);
 			}
 		}
 	}
+
 }

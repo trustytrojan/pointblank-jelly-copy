@@ -6,12 +6,5 @@
       "bandolier"
   ],
   "features": [
-    {
-      "type": "slot",
-      "weight": 128,
-      "whitelist": [
-        "class:mod.pbj.item.AmmoItem"
-      ]
-    }
   ]
 }

@@ -525,6 +525,9 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	}
 
 	public void appendHoverText(ItemStack stack, @Nullable Level world, List<Component> tooltip, TooltipFlag flag) {
+		for(var descFeature : Features.getEnabledFeatures(stack, DescriptionFeature.class).stream().map(Features.EnabledFeature::feature).toList()) {
+			tooltip.add(((DescriptionFeature)descFeature).getMutableDescription());
+		}
 		FireModeInstance currentFireMode = getFireModeInstance(stack);
 		if (currentFireMode != null && currentFireMode.getPelletCount() > 0) {
 			tooltip.add(Component.translatable("label.pointblank.damage")
