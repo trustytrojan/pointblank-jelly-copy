@@ -278,17 +278,20 @@ public class FireModeFeature extends ConditionalFeature {
 	getPelletCountAndSpread(LivingEntity player, GunClientState state, ItemStack itemStack) {
 		Item item = itemStack.getItem();
 		if (item instanceof GunItem gunItem) {
-			FireModeInstance fireModeInstance = GunItem.getFireModeInstance(itemStack);
-			if (fireModeInstance.hasFunction("getPelletCountAndSpread"))
-				return (Pair<Integer, Double>)fireModeInstance.invokeFunction(
-					"getPelletCountAndSpread", itemStack, fireModeInstance, (Player)player, state);
-			return fireModeInstance == null
-				? Pair.of(gunItem.getPelletCount(), gunItem.getPelletSpread())
-				: Pair.of(fireModeInstance.getPelletCount(), fireModeInstance.getPelletSpread());
-		} else {
-			return Pair.of(0, (double)1.0F);
-		}
-	}
+                        FireModeInstance fireModeInstance = GunItem.getFireModeInstance(itemStack);
+                        if (fireModeInstance.hasFunction("getPelletCountAndSpread"))
+                                return (Pair<Integer, Double>)fireModeInstance.invokeFunction(
+                                        "getPelletCountAndSpread", itemStack, fireModeInstance, (Player)player, state);
+                        Pair<Integer, Double> result =
+                                fireModeInstance == null
+                                        ? Pair.of(gunItem.getPelletCount(), gunItem.getPelletSpread())
+                                        : Pair.of(fireModeInstance.getPelletCount(),
+                                                fireModeInstance.getPelletSpread());
+                        return PelletFeature.apply(itemStack, result);
+                } else {
+                        return Pair.of(0, (double)1.0F);
+                }
+        }
 
 	@Override
 	public @Nullable Script getScript() {
