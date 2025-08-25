@@ -1715,19 +1715,19 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 					}
 
 					for (int i = 0; i < shotCount; i++) {
-						float speed =
-							modifiedBulletData.speedOffset() +
-							Mth.clamp(
-								(fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
-								0,
-								modifiedBulletData.maxSpeedOffset());
-						ProjectileBulletEntity bullet;
-						float damage = fireModeInstance.getDamage();
-						bullet = new ProjectileBulletEntity(
-							player,
-							player.level(),
-							damage,
-							speed,
+                                                float speed =
+                                                        modifiedBulletData.speedOffset() +
+                                                        Mth.clamp(
+                                                                (fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
+                                                                0,
+                                                                modifiedBulletData.maxSpeedOffset());
+                                                ProjectileBulletEntity bullet;
+                                                float damage = DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
+                                                bullet = new ProjectileBulletEntity(
+                                                        player,
+                                                        player.level(),
+                                                        damage,
+                                                        speed,
 							shotCount,
 							fireModeInstance.getMaxShootingDistance(),
 							fireModeInstance.getHeadshotMultiplier(),

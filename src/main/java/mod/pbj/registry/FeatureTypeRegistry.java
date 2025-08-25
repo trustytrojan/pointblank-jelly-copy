@@ -43,13 +43,18 @@ public class FeatureTypeRegistry {
 	public static final Supplier<FeatureBuilder<?, ?>> RELOAD = registerFeatureType(ReloadFeature.class, ReloadFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> AMMOCAPACITY = registerFeatureType(AmmoCapacityFeature.class, AmmoCapacityFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> DAMAGE = registerFeatureType(DamageFeature.class, DamageFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> DAMAGEOVERRIDE = registerFeatureType(DamageOverrideFeature.class, DamageOverrideFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> SKIN = registerFeatureType(SkinFeature.class, SkinFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> SOUND = registerFeatureType(SoundFeature.class, SoundFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> FIREMODE = registerFeatureType(FireModeFeature.class, FireModeFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> PELLET = registerFeatureType(PelletFeature.class, PelletFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> DEFENSE = registerFeatureType(DefenseFeature.class, DefenseFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> ADSSPEED = registerFeatureType(AdsSpeedFeature.class, AdsSpeedFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> ATTRIBUTE = registerFeatureType(AttributeFeature.class, AttributeFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> DESCRIPTION = registerFeatureType(DescriptionFeature.class, DescriptionFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> AMMOOVERRIDE = registerFeatureType(AmmoOverrideFeature.class, AmmoOverrideFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> BULLETMODIFIER = registerFeatureType(BulletModifierFeature.class, BulletModifierFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> DURABILITY = registerFeatureType(DurabilityFeature.class, DurabilityFeature.Builder::new);
 	//TODO: Finish adding features
 
 	public static Map<Integer, Class<? extends Feature>> getFeatureTypes() {
