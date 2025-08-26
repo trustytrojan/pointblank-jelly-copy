@@ -1704,23 +1704,36 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 					BulletData modifiedBulletData = this.bulletData;
 					List<Features.EnabledFeature> modifiers =
 						Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
-					for (Features.EnabledFeature feature : modifiers) {
-						BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
-						modifiedBulletData = new BulletData(
-							modifiedBulletData.velocity() + mod.getVelocityModifier(),
-							modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
-							modifiedBulletData.maxSpeedOffset() + mod.getMaxSpeedOffsetModifier(),
-							modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
-							modifiedBulletData.gravity() + mod.getGravityModifier());
-					}
+                                        for (Features.EnabledFeature feature : modifiers) {
+                                                BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
+                                                modifiedBulletData = new BulletData(
+                                                        modifiedBulletData.velocity() + mod.getVelocityModifier(),
+                                                        modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
+                                                        modifiedBulletData.maxSpeedOffset() + mod.getMaxSpeedOffsetModifier(),
+                                                        modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
+                                                        modifiedBulletData.gravity() + mod.getGravityModifier());
+                                        }
 
-					for (int i = 0; i < shotCount; i++) {
+                                        // Clamp base velocity to avoid network truncation (>3.9f)
+                                        if (modifiedBulletData.velocity() > 3.9f) {
+                                                modifiedBulletData = new BulletData(
+                                                        3.9f,
+                                                        modifiedBulletData.speedOffset(),
+                                                        modifiedBulletData.maxSpeedOffset(),
+                                                        modifiedBulletData.inaccuracy(),
+                                                        modifiedBulletData.gravity());
+                                        }
+
+                                        for (int i = 0; i < shotCount; i++) {
                                                 float speed =
                                                         modifiedBulletData.speedOffset() +
                                                         Mth.clamp(
                                                                 (fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
                                                                 0,
                                                                 modifiedBulletData.maxSpeedOffset());
+                                                // Ensure final bullet speed stays within the network limit
+                                                speed = Math.min(speed, 3.9f);
+
                                                 ProjectileBulletEntity bullet;
                                                 float damage = DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
                                                 bullet = new ProjectileBulletEntity(
@@ -1728,23 +1741,25 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
                                                         player.level(),
                                                         damage,
                                                         speed,
-							shotCount,
-							fireModeInstance.getMaxShootingDistance(),
-							fireModeInstance.getHeadshotMultiplier(),
-							itemStack,
-							correlationId);
-						bullet.setOwner(player);
-						bullet.setBulletGravity(modifiedBulletData.gravity());
-						bullet.shootFromRotation(
-							bullet,
-							player.getXRot(),
-							player.getYRot(),
-							0.0F,
-							speed,
-							(float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
-						player.level().addFreshEntity(bullet);
-					}
-				}
+                                                        shotCount,
+                                                        fireModeInstance.getMaxShootingDistance(),
+                                                        fireModeInstance.getHeadshotMultiplier(),
+                                                        itemStack,
+                                                        correlationId);
+                                                bullet.setOwner(player);
+                                                bullet.setBulletGravity(modifiedBulletData.gravity());
+                                                bullet.shootFromRotation(
+                                                        player,
+                                                        player.getXRot(),
+                                                        player.getYRot(),
+                                                        0.0F,
+                                                        speed,
+                                                        (float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
+                                                // Prevent inheriting the player's current movement
+                                                bullet.setDeltaMovement(bullet.getDeltaMovement().subtract(player.getDeltaMovement()));
+                                                player.level().addFreshEntity(bullet);
+                                        }
+                                }
 				LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
 
 				for (HitResult hitResult : hitResults) {
