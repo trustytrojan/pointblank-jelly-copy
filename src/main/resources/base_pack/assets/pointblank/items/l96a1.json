@@ -18,10 +18,10 @@
     "viewRecoilAmplitude": 8.0,
     "bulletData": {
       "velocity": 3.5,
-      "speedOffset": 4.0,
-      "maxSpeedOffset": 5.0,
       "inaccuracy": 20.0,
-      "gravity": 0.2
+      "gravity": 0.2,
+      "minSpeed": 0.0,
+      "drag": 0.95
     },
     "drawAnimations": [
       { "name": "animation.model.draw",    "duration": 800 }

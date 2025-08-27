@@ -1701,38 +1701,31 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 						this.getPassThroughBlocksByHitScanPredicate(),
 						blockPosToDestroy));
 				} else { // PBJ code to fire projectile bullets instead of hitscan
-					BulletData modifiedBulletData = this.bulletData;
-					List<Features.EnabledFeature> modifiers =
-						Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
+                                        BulletData modifiedBulletData = this.bulletData;
+                                        List<Features.EnabledFeature> modifiers =
+                                                Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
                                         for (Features.EnabledFeature feature : modifiers) {
                                                 BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
                                                 modifiedBulletData = new BulletData(
                                                         modifiedBulletData.velocity() + mod.getVelocityModifier(),
-                                                        modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
-                                                        modifiedBulletData.maxSpeedOffset() + mod.getMaxSpeedOffsetModifier(),
                                                         modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
-                                                        modifiedBulletData.gravity() + mod.getGravityModifier());
+                                                        modifiedBulletData.gravity() + mod.getGravityModifier(),
+                                                        modifiedBulletData.minSpeed() + mod.getMinSpeedModifier(),
+                                                        modifiedBulletData.drag() + mod.getDragModifier());
                                         }
 
                                         // Clamp base velocity to avoid network truncation (>3.9f)
                                         if (modifiedBulletData.velocity() > 3.9f) {
                                                 modifiedBulletData = new BulletData(
                                                         3.9f,
-                                                        modifiedBulletData.speedOffset(),
-                                                        modifiedBulletData.maxSpeedOffset(),
                                                         modifiedBulletData.inaccuracy(),
-                                                        modifiedBulletData.gravity());
+                                                        modifiedBulletData.gravity(),
+                                                        modifiedBulletData.minSpeed(),
+                                                        modifiedBulletData.drag());
                                         }
 
                                         for (int i = 0; i < shotCount; i++) {
-                                                float speed =
-                                                        modifiedBulletData.speedOffset() +
-                                                        Mth.clamp(
-                                                                (fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
-                                                                0,
-                                                                modifiedBulletData.maxSpeedOffset());
-                                                // Ensure final bullet speed stays within the network limit
-                                                speed = Math.min(speed, 3.9f);
+                                                float speed = Math.min(modifiedBulletData.velocity(), 3.9f);
 
                                                 ProjectileBulletEntity bullet;
                                                 float damage = DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
@@ -1748,6 +1741,8 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
                                                         correlationId);
                                                 bullet.setOwner(player);
                                                 bullet.setBulletGravity(modifiedBulletData.gravity());
+                                                bullet.setMinSpeed(modifiedBulletData.minSpeed());
+                                                bullet.setBulletDrag(modifiedBulletData.drag());
                                                 bullet.shootFromRotation(
                                                         player,
                                                         player.getXRot(),
@@ -1760,7 +1755,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
                                                 player.level().addFreshEntity(bullet);
                                         }
                                 }
-				LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
+                                LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
 
 				for (HitResult hitResult : hitResults) {
 					this.hitScanTarget(
