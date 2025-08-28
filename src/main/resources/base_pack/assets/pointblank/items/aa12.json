@@ -3,7 +3,7 @@
   "type": "Gun",
   "maxAmmoCapacity": 20,
   "pelletCount": 12,
-  "pelletSpread": 0.2,
+  "pelletSpread": 0.13,
   "compatibleAmmo": ["ammocreative", "ammo12gauge"],
   "damage": 1.5,
   "rpm": 400,
@@ -20,15 +20,15 @@
   "advancedRecoil": {
    "enabled": true,
    "vertical": {
-    "amplitude": 1.7,
-    "recovery": 0.65,
-    "smoothness": 0.12
+      "amplitude": 1.7,
+      "recovery": 0.65,
+      "smoothness": 0.12
    },
    "horizontal": {
-    "amplitude": 0.6,
-    "recovery": 0.25, 
-    "smoothness": 0.12,
-    "randomness": 0.2
+      "amplitude": 0.6,
+      "recovery": 0.25, 
+      "smoothness": 0.12,
+      "randomness": 0.2
    },
    "pattern": "pull_right"
   },

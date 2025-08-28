@@ -1701,51 +1701,61 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 						this.getPassThroughBlocksByHitScanPredicate(),
 						blockPosToDestroy));
 				} else { // PBJ code to fire projectile bullets instead of hitscan
-					BulletData modifiedBulletData = this.bulletData;
-					List<Features.EnabledFeature> modifiers =
-						Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
-					for (Features.EnabledFeature feature : modifiers) {
-						BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
-						modifiedBulletData = new BulletData(
-							modifiedBulletData.velocity() + mod.getVelocityModifier(),
-							modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
-							modifiedBulletData.maxSpeedOffset() + mod.getMaxSpeedOffsetModifier(),
-							modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
-							modifiedBulletData.gravity() + mod.getGravityModifier());
-					}
+                                        BulletData modifiedBulletData = this.bulletData;
+                                        List<Features.EnabledFeature> modifiers =
+                                                Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
+                                        for (Features.EnabledFeature feature : modifiers) {
+                                                BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
+                                                modifiedBulletData = new BulletData(
+                                                        modifiedBulletData.velocity() + mod.getVelocityModifier(),
+                                                        modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
+                                                        modifiedBulletData.gravity() + mod.getGravityModifier(),
+                                                        modifiedBulletData.minSpeed() + mod.getMinSpeedModifier(),
+                                                        modifiedBulletData.drag() + mod.getDragModifier());
+                                        }
 
-					for (int i = 0; i < shotCount; i++) {
-						float speed =
-							modifiedBulletData.speedOffset() +
-							Mth.clamp(
-								(fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
-								0,
-								modifiedBulletData.maxSpeedOffset());
-						ProjectileBulletEntity bullet;
-						float damage = fireModeInstance.getDamage();
-						bullet = new ProjectileBulletEntity(
-							player,
-							player.level(),
-							damage,
-							speed,
-							shotCount,
-							fireModeInstance.getMaxShootingDistance(),
-							fireModeInstance.getHeadshotMultiplier(),
-							itemStack,
-							correlationId);
-						bullet.setOwner(player);
-						bullet.setBulletGravity(modifiedBulletData.gravity());
-						bullet.shootFromRotation(
-							bullet,
-							player.getXRot(),
-							player.getYRot(),
-							0.0F,
-							speed,
-							(float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
-						player.level().addFreshEntity(bullet);
-					}
-				}
-				LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
+                                        // Clamp base velocity to avoid network truncation (>3.9f)
+                                        if (modifiedBulletData.velocity() > 3.9f) {
+                                                modifiedBulletData = new BulletData(
+                                                        3.9f,
+                                                        modifiedBulletData.inaccuracy(),
+                                                        modifiedBulletData.gravity(),
+                                                        modifiedBulletData.minSpeed(),
+                                                        modifiedBulletData.drag());
+                                        }
+
+                                        for (int i = 0; i < shotCount; i++) {
+                                                float speed = Math.min(modifiedBulletData.velocity(), 3.9f);
+
+                                                ProjectileBulletEntity bullet;
+                                                float damage = DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
+                                                bullet = new ProjectileBulletEntity(
+                                                        player,
+                                                        player.level(),
+                                                        damage,
+                                                        speed,
+                                                        shotCount,
+                                                        fireModeInstance.getMaxShootingDistance(),
+                                                        fireModeInstance.getHeadshotMultiplier(),
+                                                        itemStack,
+                                                        correlationId);
+                                                bullet.setOwner(player);
+                                                bullet.setBulletGravity(modifiedBulletData.gravity());
+                                                bullet.setMinSpeed(modifiedBulletData.minSpeed());
+                                                bullet.setBulletDrag(modifiedBulletData.drag());
+                                                bullet.shootFromRotation(
+                                                        player,
+                                                        player.getXRot(),
+                                                        player.getYRot(),
+                                                        0.0F,
+                                                        speed,
+                                                        (float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
+                                                // Prevent inheriting the player's current movement
+                                                bullet.setDeltaMovement(bullet.getDeltaMovement().subtract(player.getDeltaMovement()));
+                                                player.level().addFreshEntity(bullet);
+                                        }
+                                }
+                                LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
 
 				for (HitResult hitResult : hitResults) {
 					this.hitScanTarget(

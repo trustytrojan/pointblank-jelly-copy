@@ -7,8 +7,11 @@ import mod.pbj.feature.RecoilFeature;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.util.Mth;
 
 public class PlayerRecoilController implements GunStateListener {
+
+	private static final double RECOVERY_RATIO = 0.38;
 	private static final double middleProgress = (double)1.0F - Math.sqrt(2.0F) / (double)2.0F;
 	private int elapsedTime;
 	private final double ticksPerTransition;
@@ -26,6 +29,15 @@ public class PlayerRecoilController implements GunStateListener {
 	private long nanoSecPerTransition;
 	private final long resetDurationNano;
 	private State currentState;
+
+	
+	private double accumulatedRecoilPitch = 0.0;
+
+	private float baselinePitch;
+
+	private double remainingPitchToRecover = 0.0;
+
+	private static final double RECOVERY_SMOOTHNESS = 0.25;
 
 	public PlayerRecoilController(double amplitude, double maxPitch, double duration) {
 		this.currentState = PlayerRecoilController.State.IDLE;
@@ -52,32 +64,36 @@ public class PlayerRecoilController implements GunStateListener {
 		if (this.currentState != PlayerRecoilController.State.IDLE) {
 			this.prevProgress = this.progress;
 			this.progress = this.getProgress(state, partialTicks);
+			
+
 			if (this.currentState == PlayerRecoilController.State.RECOILING && this.progress >= (double)1.0F) {
-				if (Config.resetAutoFirePitchEnabled && this.resetDurationNano > 0L) {
-					this.currentState = PlayerRecoilController.State.RESETTING;
-					this.startTime = System.nanoTime();
-					this.startPitch = player.getXRot();
-					this.progress = this.prevProgress = 0.0F;
-					this.nanoSecPerTransition = this.resetDurationNano;
-				} else {
-					this.currentState = PlayerRecoilController.State.IDLE;
-				}
+
+				this.currentState = PlayerRecoilController.State.RESETTING;
+				this.remainingPitchToRecover = this.accumulatedRecoilPitch * RECOVERY_RATIO;
+				this.accumulatedRecoilPitch = 0.0; // Zera a dívida de recuo após iniciar o recovery
 			}
+			
 
 			if (this.currentState == PlayerRecoilController.State.RESETTING) {
-				this.progress = (double)0.5F - (double)0.5F * Math.cos(Math.PI * this.progress);
-				if (this.progress >= (double)1.0F) {
-					this.currentState = PlayerRecoilController.State.IDLE;
-				}
-			}
-
-			if (this.currentState == PlayerRecoilController.State.RESETTING) {
-				double dProgress = this.progress - this.prevProgress;
+				
+				double recoveryStep = this.remainingPitchToRecover * RECOVERY_SMOOTHNESS;
+				
 				float prevPitch = player.getXRot();
-				this.dPitch = (this.initialPitch - this.startPitch) * dProgress;
-				float newXRot = (float)((double)prevPitch + this.dPitch);
+				float newXRot = (float)(prevPitch - recoveryStep);
+				
+
 				player.setXRot(newXRot);
+				
+
+				this.remainingPitchToRecover -= recoveryStep;
+				
+
+				if (Math.abs(this.remainingPitchToRecover) < 0.01) {
+					this.currentState = PlayerRecoilController.State.IDLE;
+					this.remainingPitchToRecover = 0.0;
+				}
 			} else {
+
 				if (this.isForward && this.progress > middleProgress) {
 					this.isForward = false;
 				}
@@ -92,12 +108,16 @@ public class PlayerRecoilController implements GunStateListener {
 
 				float prevPitch = player.getXRot();
 				float newXRot = (float)((double)prevPitch + this.dPitch);
+				
+
 				if (!this.isForward) {
 					if ((double)newXRot < this.startPitch) {
 						player.setXRot(newXRot);
+						this.accumulatedRecoilPitch += this.dPitch;
 					}
 				} else {
 					player.setXRot(newXRot);
+					this.accumulatedRecoilPitch += this.dPitch;
 				}
 			}
 		}
@@ -112,6 +132,13 @@ public class PlayerRecoilController implements GunStateListener {
 		this.progress = this.prevProgress = 0.0F;
 		this.actualAmplitude = state.isAiming() ? this.amplitude * (double)0.5F : this.amplitude;
 		this.actualAmplitude *= RecoilFeature.getRecoilModifier(itemStack);
+		
+
+		if (state.getTotalUninterruptedShots() == 1) {
+			this.baselinePitch = player.getXRot();
+			this.accumulatedRecoilPitch = 0.0;
+		}
+
 		if (state.getTotalUninterruptedShots() <= 1 || this.startPitch > this.initialPitch) {
 			this.initialPitch = this.startPitch;
 		}
