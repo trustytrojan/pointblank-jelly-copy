@@ -103,7 +103,7 @@ public class AttributeFeature extends ConditionalFeature {
 					UUID.randomUUID(),
 					attribute.getDescriptionId(),
 					modObj.get("amount").getAsDouble(),
-					operationFromString(modObj.get("operation").getAsString())
+					operationFromString(modObj.has("operator") ? modObj.get("operator").getAsString() : modObj.get("operation").getAsString())
 			);
 			this.withAttributeModifier(modifier);
 
@@ -115,15 +115,15 @@ public class AttributeFeature extends ConditionalFeature {
 		static {
 			modifierValues.put(
 					AttributeModifier.Operation.ADDITION,
-					new String[] { "add_value", "addition" }
+					new String[] { "add_value", "addition", "+" }
 			);
 			modifierValues.put(
 					AttributeModifier.Operation.MULTIPLY_BASE,
-					new String[] { "add_multiplied_base", "multiply_base" }
+					new String[] { "add_multiplied_base", "multiply_base", "*b", "xb" }
 			);
 			modifierValues.put(
 					AttributeModifier.Operation.MULTIPLY_TOTAL,
-					new String[] { "add_multiplied_total", "multiply_total" }
+					new String[] { "add_multiplied_total", "multiply_total", "*", "x" }
 			);
 		}
 		//Provides a cross-version method for getting the operation from a string

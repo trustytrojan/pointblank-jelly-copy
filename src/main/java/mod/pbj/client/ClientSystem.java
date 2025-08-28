@@ -8,16 +8,13 @@ package mod.pbj.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.BiFunction;
 import mod.pbj.Config;
 import mod.pbj.client.render.AuxLevelRenderer;
 import mod.pbj.compat.playeranimator.PlayerAnimatorCompat;
 import mod.pbj.feature.PipFeature;
 import mod.pbj.item.GunItem;
 import mod.pbj.util.MiscUtil;
+import mod.pbj.util.Molang;
 import mod.pbj.util.ReloadableMemoize;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -28,6 +25,11 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import software.bernie.geckolib.util.ClientUtils;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
 
 public class ClientSystem {
 	private static ClientSystem instance;
@@ -77,6 +79,8 @@ public class ClientSystem {
 		}
 
 		this.addReloadListener(PlayerAnimatorCompat.getInstance());
+
+		Molang.init();
 	}
 
 	private ResourceManagerReloadListener resourceManagerReloadListener() {

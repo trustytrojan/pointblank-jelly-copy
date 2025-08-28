@@ -84,9 +84,8 @@ public class GlowingItemLayer<T extends GeoAnimatable> extends FeaturePassLayer<
 		ItemStack currentStack,
 		String path,
 		ItemDisplayContext itemDisplayContext) {
-		return isGlowEnabled()
-			? true
-			: super.approveRendering(renderPass, partName, rootStack, currentStack, path, itemDisplayContext);
+
+		return isGlowEnabled() || super.approveRendering(renderPass, partName, rootStack, currentStack, path, itemDisplayContext);
 	}
 
 	public static boolean isGlowEnabled() {

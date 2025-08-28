@@ -26,7 +26,7 @@ import software.bernie.geckolib.util.RenderUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-import static mod.pbj.Constants.*;
+import static mod.pbj.util.Molang.*;
 import static mod.pbj.util.ClientUtil.getClientPlayer;
 
 public class GunGeoModel extends DefaultedItemGeoModel<GunItem> {

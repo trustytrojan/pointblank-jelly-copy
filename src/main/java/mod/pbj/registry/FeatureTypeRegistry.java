@@ -3,8 +3,8 @@ package mod.pbj.registry;
 import mod.pbj.PointBlankJelly;
 import mod.pbj.feature.*;
 import mod.pbj.util.InternalFiles;
-import net.minecraft.client.Minecraft;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -72,13 +72,15 @@ public class FeatureTypeRegistry {
 		try {
 			Files.createDirectories(configPath.getParent());
 			var f = Files.createFile(configPath);
-			Files.writeString(f, "false");
+			Files.writeString(f, "true");
 		} catch (IOException ignored) {}
 		return "false";
 	}
 
 	public static void init() {
-		var configPath = Minecraft.getInstance().gameDirectory.toPath()
+		//Replace with System.getProperty("user.dir") if issues arise
+		File rootDirectory = new File("");
+		var configPath = rootDirectory.toPath()
 				.resolve("pointblank")
 				.resolve("overwrite.config");
 
@@ -89,11 +91,11 @@ public class FeatureTypeRegistry {
 			);
 		} catch (IOException ignored) {}
 
-		if (!allowBasePackOverwrite) {
+		if (allowBasePackOverwrite) {
 			try {
 				InternalFiles.copyFolder(
 						PointBlankJelly.class.getResource("/base_pack").toURI(),
-						Minecraft.getInstance().gameDirectory.toPath().resolve("pointblank").resolve("base_pack"));
+						rootDirectory.toPath().resolve("pointblank").resolve("base_pack"));
 				PointBlankJelly.LOGGER.info("Writing base_pack...");
 			} catch (IOException | URISyntaxException e) {
 				throw new RuntimeException(e);

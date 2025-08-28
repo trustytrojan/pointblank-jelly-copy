@@ -13,7 +13,10 @@ import mod.pbj.network.ClientBoundPlayerDataSyncPacket;
 import mod.pbj.network.Network;
 import mod.pbj.registry.*;
 import mod.pbj.script.ScriptParser;
-import mod.pbj.util.*;
+import mod.pbj.util.InventoryUtils;
+import mod.pbj.util.MiscUtil;
+import mod.pbj.util.ServerTaskScheduler;
+import mod.pbj.util.Tradeable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -62,8 +65,6 @@ import net.minecraftforge.network.PacketDistributor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import software.bernie.geckolib.GeckoLib;
-import software.bernie.geckolib.core.molang.LazyVariable;
-import software.bernie.geckolib.core.molang.MolangParser;
 
 import java.util.List;
 import java.util.Map;
@@ -72,8 +73,6 @@ import java.util.Random;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-
-import static mod.pbj.Constants.*;
 
 @Mod("pointblank")
 public class PointBlankJelly {
@@ -90,7 +89,6 @@ public class PointBlankJelly {
 		ModLoadingContext.get().registerConfig(Type.COMMON, Config.SPEC);
 		GeckoLib.initialize();
 
-		registerMolang();
 		FeatureTypeRegistry.init();
 		this.extensionRegistry = new ExtensionRegistry();
 		Dist side = FMLLoader.getDist();
@@ -118,21 +116,6 @@ public class PointBlankJelly {
 		modEventBus.addListener(this::onGatherData);
 		MinecraftForge.EVENT_BUS.register(this);
 		Network.setupNetworkChannel();
-	}
-
-	public static void registerMolang() {
-		MolangParser.INSTANCE.register(new LazyVariable(AMMO, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(FIREMODE, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(FIRETICKS, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(TOTALSHOTS, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(AIMING, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(HEADBOB, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(HEADROTX, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(HEADROTY, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(CROUCHING, 0));
-		MolangParser.INSTANCE.register(new LazyVariable(CRAWLING, 0));
-		MolangParser.INSTANCE.functions.put("pbj.e_inoutquart", MolangFunctions.InOutQuart.class);
-
 	}
 
 	public static <E extends Event> void registerEvent(Consumer<E> event) {
