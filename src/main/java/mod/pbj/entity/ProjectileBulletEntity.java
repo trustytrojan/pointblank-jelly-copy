@@ -42,8 +42,8 @@ import org.apache.logging.log4j.Logger;
 import static mod.pbj.item.GunItem.getItemStackId;
 
 public class ProjectileBulletEntity extends Projectile {
-        public static final EntityType<ProjectileBulletEntity> TYPE;
-        private static final Logger LOGGER = LogManager.getLogger("pointblank");
+    public static final EntityType<ProjectileBulletEntity> TYPE;
+    private static final Logger LOGGER = LogManager.getLogger("pointblank");
 	private int correlationId;
 	public float speed;
 	public float damage;
@@ -56,32 +56,15 @@ public class ProjectileBulletEntity extends Projectile {
 	public static TagKey<Block> PASSABLE = BlockTags.create(ResourceLocation.fromNamespaceAndPath("pointblank", "passable"));
         public static TagKey<Block> BREAKABLE = BlockTags.create(ResourceLocation.fromNamespaceAndPath("pointblank", "breakable"));
         private static final EntityDataAccessor<Float> DATA_GRAVITY = SynchedEntityData.defineId(ProjectileBulletEntity.class, EntityDataSerializers.FLOAT);
-        private static final EntityDataAccessor<Float> DATA_DRAG = SynchedEntityData.defineId(ProjectileBulletEntity.class, EntityDataSerializers.FLOAT);
-        private static final EntityDataAccessor<Float> DATA_MIN_SPEED = SynchedEntityData.defineId(ProjectileBulletEntity.class, EntityDataSerializers.FLOAT);
 
         public void setBulletGravity(float gravity) {
-                this.entityData.set(DATA_GRAVITY, gravity);
+			this.entityData.set(DATA_GRAVITY, gravity);
         }
 
         public float getBulletGravity() {
-                return this.entityData.get(DATA_GRAVITY);
+			return this.entityData.get(DATA_GRAVITY);
         }
 
-        public void setBulletDrag(float drag) {
-                this.entityData.set(DATA_DRAG, drag);
-        }
-
-        public float getBulletDrag() {
-                return this.entityData.get(DATA_DRAG);
-        }
-
-        public void setMinSpeed(float minSpeed) {
-                this.entityData.set(DATA_MIN_SPEED, minSpeed);
-        }
-
-        public float getMinSpeed() {
-                return this.entityData.get(DATA_MIN_SPEED);
-        }
 	public ProjectileBulletEntity(Level world) {
 		super(TYPE, world);
 	}
@@ -136,9 +119,7 @@ public class ProjectileBulletEntity extends Projectile {
 
 	@Override
         protected void defineSynchedData() {
-                this.entityData.define(DATA_GRAVITY, 0.03f);
-                this.entityData.define(DATA_DRAG, 0.95f);
-                this.entityData.define(DATA_MIN_SPEED, 0f);
+			this.entityData.define(DATA_GRAVITY, 0.01f);
         }
 
 	@Override
@@ -148,45 +129,31 @@ public class ProjectileBulletEntity extends Projectile {
 			super.tick();
 
 			HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
-			if (hitresult.getType() != HitResult.Type.MISS && !net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, hitresult)) {
+			if (hitresult.getType() != HitResult.Type.MISS) {
 				this.onHit(hitresult);
 			}
 
-                        this.checkInsideBlocks();
-                        Vec3 vec3 = this.getDeltaMovement();
-                        double d0 = this.getX() + vec3.x;
-                        double d1 = this.getY() + vec3.y;
-                        double d2 = this.getZ() + vec3.z;
+			this.checkInsideBlocks();
+			Vec3 vec3 = this.getDeltaMovement();
+			double d0 = this.getX() + vec3.x;
+			double d1 = this.getY() + vec3.y;
+			double d2 = this.getZ() + vec3.z;
+			ProjectileUtil.rotateTowardsMovement(this, 0.2F);
+			float f = 0.95f;
+			if (this.isInWater()) {
+				for(int i = 0; i < 4; ++i) {
+					this.level().addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
+				}
 
-                        if (LOGGER.isDebugEnabled()) {
-                                LOGGER.debug("[{}] ProjectileBulletEntity pos={} vel={} speed={} gravity={}",
-                                                this.level().isClientSide ? "CLIENT" : "SERVER",
-                                                String.format(java.util.Locale.ROOT, "(%.3f, %.3f, %.3f)", d0, d1, d2),
-                                                String.format(java.util.Locale.ROOT, "(%.3f, %.3f, %.3f)", vec3.x, vec3.y, vec3.z),
-                                                String.format(java.util.Locale.ROOT, "%.3f", vec3.length()),
-                                                String.format(java.util.Locale.ROOT, "%.3f", this.getBulletGravity()));
-                        }
+				f = 0.8F;
+			}
 
-                        ProjectileUtil.rotateTowardsMovement(this, 0.2F);
-                        float f = this.getBulletDrag();
-                        if (this.isInWater()) {
-                                for(int i = 0; i < 4; ++i) {
-                                        this.level().addParticle(ParticleTypes.BUBBLE, d0 - vec3.x * 0.25D, d1 - vec3.y * 0.25D, d2 - vec3.z * 0.25D, vec3.x, vec3.y, vec3.z);
-                                }
-
-                                f = 0.8F;
-                        }
-
-                        Vec3 newVec = vec3.scale(f);
-                        if (newVec.length() < this.getMinSpeed()) {
-                                float min = this.getMinSpeed();
-                                newVec = newVec.length() == 0 ? newVec : newVec.normalize().scale(min);
-                        }
-                        this.setDeltaMovement(newVec.x, newVec.y - this.getBulletGravity(), newVec.z);
-                        this.setPos(d0, d1, d2);
-                } else {
-                        this.discard();
-                }
+			this.setDeltaMovement(vec3.scale(f));
+			this.addDeltaMovement(new Vec3(0, -getBulletGravity(), 0));
+			this.setPos(d0, d1, d2);
+		} else {
+			this.discard();
+		}
         }
 
 	public ProjectileBulletEntity(
