@@ -4,7 +4,7 @@
   "armorType": "chestplate",
   "durability": 256,
   "toughness": 2,
-  "defense": 6,
+  "defense": 8,
   "features": [
     {
       "type": "Attribute",
@@ -13,6 +13,14 @@
         "amount": -0.05,
         "operation": "*b"
       }
+    },
+    {
+      "type": "Slot",
+      "maxWeight": 128,
+      "filter": [
+        "AmmoItem",
+        "#pointblank:grenades"
+      ]
     }
   ]
 }

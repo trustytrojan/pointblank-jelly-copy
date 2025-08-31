@@ -1,14 +1,7 @@
 package mod.pbj.registry;
 
-import mod.pbj.PointBlankJelly;
 import mod.pbj.feature.*;
-import mod.pbj.util.InternalFiles;
 
-import java.io.File;
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,6 +48,7 @@ public class FeatureTypeRegistry {
 	public static final Supplier<FeatureBuilder<?, ?>> AMMOOVERRIDE = registerFeatureType(AmmoOverrideFeature.class, AmmoOverrideFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> BULLETMODIFIER = registerFeatureType(BulletModifierFeature.class, BulletModifierFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> DURABILITY = registerFeatureType(DurabilityFeature.class, DurabilityFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> SLOT = registerFeatureType(SlotFeature.class, SlotFeature.Builder::new);
 	//TODO: Finish adding features
 
 	public static Map<Integer, Class<? extends Feature>> getFeatureTypes() {
@@ -73,39 +67,6 @@ public class FeatureTypeRegistry {
 		return id;
 	}
 
-	public static String writeConfig(Path configPath) {
-		try {
-			Files.createDirectories(configPath.getParent());
-			var f = Files.createFile(configPath);
-			Files.writeString(f, "true");
-		} catch (IOException ignored) {}
-		return "false";
-	}
-
-	public static void init() {
-		//Replace with System.getProperty("user.dir") if issues arise
-		File rootDirectory = new File("");
-		var configPath = rootDirectory.toPath()
-				.resolve("pointblank")
-				.resolve("overwrite.config");
-
-		boolean allowBasePackOverwrite = false;
-		try {
-			allowBasePackOverwrite = Boolean.parseBoolean(
-					Files.exists(configPath) ? Files.readString(configPath).trim() : writeConfig(configPath)
-			);
-		} catch (IOException ignored) {}
-
-		if (allowBasePackOverwrite) {
-			try {
-				InternalFiles.copyFolder(
-						PointBlankJelly.class.getResource("/base_pack").toURI(),
-						rootDirectory.toPath().resolve("pointblank").resolve("base_pack"));
-				PointBlankJelly.LOGGER.info("Writing base_pack...");
-			} catch (IOException | URISyntaxException e) {
-				throw new RuntimeException(e);
-			}
-		}
-	}
+	public static void init() {}
 
 }

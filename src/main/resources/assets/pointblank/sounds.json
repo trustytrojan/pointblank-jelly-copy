@@ -15,6 +15,14 @@
             }
         ]
     },
+    "error": {
+        "sounds": [
+            {
+                "name": "pointblank:error",
+                "stream": false
+            }
+        ]
+    },
     "aa12_magout": {
         "sounds": [
             {

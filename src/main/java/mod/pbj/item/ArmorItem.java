@@ -27,7 +27,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,7 +34,6 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -58,7 +56,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class ArmorItem extends net.minecraft.world.item.ArmorItem
-	implements Equipable, Nameable, ScriptHolder, Craftable, AttachmentHost, GeoItem, SlotFeature.SlotHolder {
+	implements Equipable, Nameable, ScriptHolder, Craftable, AttachmentHost, GeoItem {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final String name;
 	public ResourceLocation modelResourceLocation;
@@ -143,64 +141,11 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		SingletonGeoAnimatable.registerSyncedAnimatable(this);
 	}
 
+
+
 	public void equipArmor() {}
 
 	public void unequipArmor() {}
-
-	boolean hasSlots(ItemStack pStack) {
-		var addedSlots = 0;
-		var weight = 0;
-		for (ItemStack attachment : Attachments.getAttachments(pStack)) {
-			var attachmentI = ((AttachmentItem)attachment.getItem());
-			if (attachmentI.hasFeature(SlotFeature.class)) {
-				var feature = ((AttachmentItem)attachment.getItem()).getFeature(SlotFeature.class);
-				if (feature != null) {
-					addedSlots += 1;
-					weight += feature.weight;
-				}
-			}
-		}
-		return addedSlots > 0;
-	}
-
-	@Override
-	public boolean overrideOtherStackedOnMe(
-		ItemStack pStack, ItemStack pOther, Slot pSlot, ClickAction pAction, Player pPlayer, SlotAccess pAccess) {
-		return stack(pStack, pOther, pAction, pPlayer, pAccess);
-	}
-
-	// Bundle Code
-	private static final int BAR_COLOR = Mth.color(0.4F, 0.4F, 1.0F);
-
-	public boolean isBarVisible(ItemStack pStack) {
-		return false;
-	}
-
-	public Optional<TooltipComponent> getTooltipImage(ItemStack pStack) {
-		NonNullList<ItemStack> nonnulllist = NonNullList.create();
-		getContents(pStack).forEach(nonnulllist::add);
-		var weight = getTotalWeight(pStack);
-		if (getMaxWeight(pStack) == 0)
-			return Optional.empty();
-		return Optional.of(new BundleTooltip(nonnulllist, weight));
-	}
-
-	public void onDestroyed(ItemEntity pItemEntity) {
-		ItemUtils.onContainerDestroyed(pItemEntity, getContents(pItemEntity.getItem()));
-	}
-
-	private void playRemoveOneSound(Entity pEntity) {
-		pEntity.playSound(SoundEvents.BUNDLE_REMOVE_ONE, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
-
-	private void playInsertSound(Entity pEntity) {
-		pEntity.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
-
-	private void playDropContentsSound(Entity pEntity) {
-		pEntity.playSound(
-			SoundEvents.BUNDLE_DROP_CONTENTS, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
 
 	public void inventoryTick(ItemStack pStack, Level pLevel, Entity pEntity, int pSlotId, boolean pIsSelected) {
 		if (pEntity instanceof LivingEntity entity) {
@@ -219,6 +164,20 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		invokeFunction("armorTick", stack, level, player);
 		for (ItemStack attachment : Attachments.getAttachments(stack))
 			((AttachmentItem)attachment.getItem()).invokeFunction("armorTick$A", stack, level, player);
+	}
+
+	@Override
+	public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+		if(hasFeature(stack, SlotFeature.class))
+			return Optional.of(new BundleTooltip(NonNullList.of(ItemStack.EMPTY, SlotFeature.getSlotContents(stack).toArray(ItemStack[]::new)), SlotFeature.getComputedWeight(stack)));
+		return Optional.empty();
+	}
+
+	@Override
+	public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action, Player player, SlotAccess access) {
+		if(hasFeature(stack, SlotFeature.class))
+			return SlotFeature.itemStackedOn(stack, other, slot, action, player, access);
+		return super.overrideOtherStackedOnMe(stack, other, slot, action, player, access);
 	}
 
 	public Collection<Attachment> getCompatibleAttachments() {
@@ -394,6 +353,10 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 			toughnessFinal *= (int)invokeFunction("mulArmorToughness", stack);
 
 		return toughnessFinal;
+	}
+
+	public <T extends Feature> T getFeature(Class<T> featureClass) {
+		return featureClass.cast(this.features.get(featureClass));
 	}
 
 	public int getDefense() {

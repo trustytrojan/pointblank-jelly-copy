@@ -2,9 +2,13 @@ package mod.pbj;
 
 import mod.pbj.client.ClientEventHandler;
 import mod.pbj.client.GunClientState;
+import mod.pbj.client.effect.EffectBuilder;
+import mod.pbj.client.effect.EffectLauncher;
 import mod.pbj.crafting.PointBlankRecipeProvider;
 import mod.pbj.entity.ItemsAndEmeraldsToItems;
 import mod.pbj.event.AttachmentRemovedEvent;
+import mod.pbj.feature.Features;
+import mod.pbj.feature.SlotFeature;
 import mod.pbj.item.AmmoItem;
 import mod.pbj.item.FireModeInstance;
 import mod.pbj.item.GunItem;
@@ -13,17 +17,19 @@ import mod.pbj.network.ClientBoundPlayerDataSyncPacket;
 import mod.pbj.network.Network;
 import mod.pbj.registry.*;
 import mod.pbj.script.ScriptParser;
-import mod.pbj.util.InventoryUtils;
-import mod.pbj.util.MiscUtil;
-import mod.pbj.util.ServerTaskScheduler;
-import mod.pbj.util.Tradeable;
+import mod.pbj.util.*;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.Containers;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -35,6 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
@@ -90,6 +97,7 @@ public class PointBlankJelly {
 		GeckoLib.initialize();
 
 		FeatureTypeRegistry.init();
+		JarManager.init();
 		this.extensionRegistry = new ExtensionRegistry();
 		Dist side = FMLLoader.getDist();
 		this.extensionRegistry.discoverExtensions(side.isClient() ? PackType.CLIENT_RESOURCES : PackType.SERVER_DATA);
@@ -315,8 +323,40 @@ public class PointBlankJelly {
 	public void onAttachmentRemoved(AttachmentRemovedEvent event) {
 		ItemStack rootStack = event.getRootStack();
 		Item playerItem = rootStack.getItem();
+		Player player = event.getPlayer();
+
+		if(!SlotFeature.getSlotContents(rootStack).isEmpty()) {
+			CompoundTag tag = rootStack.getOrCreateTag().getCompound("slot_contents");
+			tag = tag.copy();
+			int maxWeight = 0;
+			for (SlotFeature f : Features.getEnabledFeatures(rootStack, SlotFeature.class).stream().map(Features.EnabledFeature::feature).map(f -> (SlotFeature) f).toList()) {
+				maxWeight += f.maxWeight;
+			}
+			if (maxWeight < 0) { maxWeight = 0; }
+
+			List<ItemStack> contents = SlotFeature.getSlotContents(rootStack);
+			int currentWeight = SlotFeature.getComputedWeight(rootStack);
+			while (currentWeight > maxWeight && !contents.isEmpty()) {
+				ItemStack toDrop = contents.remove(contents.size() - 1);
+				currentWeight -= SlotFeature.getItemWeight(toDrop);
+				Vec3 playerPos = player.getPosition(0f);
+				Containers.dropItemStack(MiscUtil.getLevel(player),
+						playerPos.x,
+						playerPos.y,
+						playerPos.z,
+						toDrop
+				);
+				System.out.println("Dropping item due to weight limit: " + toDrop);
+			}
+			ListTag items = new ListTag();
+			for (ItemStack itemStack : contents) {
+				items.add(ItemStack.CODEC.encode(itemStack, NbtOps.INSTANCE, new CompoundTag()).getOrThrow(false , str -> {}));
+			}
+			tag.put("Items", items);
+			rootStack.getOrCreateTag().put("slot_contents", tag);
+		}
+
 		if (playerItem instanceof GunItem gunItem) {
-			Player player = event.getPlayer();
 			if (player != null && !MiscUtil.isClientSide(player)) {
 				for (FireModeInstance fireModeInstance : gunItem.getMainFireModes()) {
 					int currentFireModeAmmo = GunItem.getAmmo(rootStack, fireModeInstance);
@@ -361,26 +401,23 @@ public class PointBlankJelly {
 
 	@SubscribeEvent
 	public void onLivingDeath(LivingDeathEvent event) {
-		// Temporary fix, causes crash on dedicated servers
-
-		// DamageSource damageSource = event.getSource();
-		// if (damageSource != null) {
-		//    Entity entity = damageSource.getEntity();
-		//    if (entity instanceof Player player) {
-		//        if (!event.getEntity().level().isClientSide) {
-		//          GunClientState state = GunClientState.getMainHeldState(player);
-		//          if (state != null) {
-		//             LivingEntity targetEntity = event.getEntity();
-		//
-		//            for(Supplier<EffectBuilder<? extends EffectBuilder<?, ?>, ?>> effect :
-		//            EffectRegistry.getEntityDeathEffects(targetEntity)) {
-		//               Vec3 targetPos = targetEntity.getBoundingBox().getCenter();
-		//               EffectLauncher.broadcast(effect, player, state, targetEntity, new SimpleHitResult(targetPos,
-		//               net.minecraft.world.phys.HitResult.Type.ENTITY, Direction.DOWN, targetEntity.getId()));
-		//            }
-		//         }
-		//      }
-		//   }
-		//}
+		DamageSource damageSource = event.getSource();
+		if (damageSource != null && damageSource.getEntity() instanceof Player player
+				&& !MiscUtil.getLevel(player).isClientSide) {
+			if(event.getSource().getEntity() instanceof LivingEntity lv && lv.getMainHandItem().getItem() instanceof GunItem) {
+				LivingEntity targetEntity = event.getEntity();
+				List<Supplier<EffectBuilder<? extends EffectBuilder<?, ?>, ?>>> effects = EffectRegistry.getEntityDeathEffects(targetEntity);
+				for(Supplier<EffectBuilder<? extends EffectBuilder<?, ?>, ?>> effect: effects) {
+					Vec3 targetPos = targetEntity.getBoundingBox().getCenter();
+					EffectLauncher.broadcast(
+							effect,
+							player,
+							GunItem.getItemStackId(lv.getMainHandItem()),
+							targetEntity,
+							new SimpleHitResult(targetPos, HitResult.Type.ENTITY, Direction.DOWN, targetEntity.getId())
+					);
+				}
+			}
+		}
 	}
 }

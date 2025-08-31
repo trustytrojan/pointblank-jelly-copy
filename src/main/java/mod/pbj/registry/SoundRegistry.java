@@ -1,12 +1,13 @@
 package mod.pbj.registry;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
 
 public class SoundRegistry {
 	public static final DeferredRegister<SoundEvent> SOUNDS;
@@ -19,6 +20,7 @@ public class SoundRegistry {
 	public static Supplier<SoundEvent> CRAFTING_ITEM_SELECTED;
 	public static Supplier<SoundEvent> ATTACHMENT_ADDED;
 	public static Supplier<SoundEvent> ATTACHMENT_REMOVED;
+	public static Supplier<SoundEvent> ERROR;
 	public static Supplier<SoundEvent> RELOAD;
 	public static Supplier<SoundEvent> M1911A1;
 	public static Supplier<SoundEvent> GLOCK17;
@@ -253,6 +255,7 @@ public class SoundRegistry {
 		CRAFTING_ITEM_SELECTED = register("crafting_item_selected");
 		ATTACHMENT_ADDED = register("attachment_added");
 		ATTACHMENT_REMOVED = register("attachment_removed");
+		ERROR = register("error");
 		RELOAD = register("reload");
 		M1911A1 = register("m1911a1");
 		GLOCK17 = register("glock17");

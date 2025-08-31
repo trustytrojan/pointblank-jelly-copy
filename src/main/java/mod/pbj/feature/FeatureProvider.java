@@ -1,21 +1,25 @@
 package mod.pbj.feature;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 public interface FeatureProvider {
-	default<T extends Feature> T getFeature(Class<T> featureType) {
-		return null;
-	}
+	<T extends Feature> T getFeature(Class<T> featureType);
 
 	default boolean hasFeature(Class<? extends Feature> feature) {
 		return this.getFeature(feature) != null;
+	}
+
+	default boolean hasFeature(ItemStack stack, Class<? extends Feature> feature) {
+		return this.getFeature(feature) != null || !Features.getEnabledFeatures(stack, feature).isEmpty();
 	}
 
 	Collection<Feature> getFeatures();

@@ -45,7 +45,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Tuple;
@@ -56,13 +55,14 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.tooltip.BundleTooltip;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.world.item.*;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
@@ -100,7 +100,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public class GunItem extends HurtingItem implements ScriptHolder, Craftable, AttachmentHost, Nameable, GeoItem,
-													LockableTarget.TargetLocker, Tradeable, SlotFeature.SlotHolder {
+													LockableTarget.TargetLocker, Tradeable {
 	private static final Logger LOGGER = LogManager.getLogger("pointblank");
 	private static final String DEFAULT_ANIMATION_IDLE = "animation.model.idle";
 	private static final String DEFAULT_ANIMATION_RELOAD = "animation.model.reload";
@@ -1118,12 +1118,23 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		} else {
 			int availableBullets = 0;
 
-			for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {
-				ItemStack itemStack = player.getInventory().getItem(i);
+			List<ItemStack> items = new ArrayList<>(player.getInventory().items);
+			for (ItemStack armorSlot : player.getArmorSlots()) {
+				if(armorSlot.getItem() instanceof ArmorItem) {
+					items.addAll(SlotFeature.getSlotContents(armorSlot));
+				}
+			}
+			if(hasFeature(gunStack, SlotFeature.class)) {
+				items.addAll(SlotFeature.getSlotContents(gunStack));
+			}
+			for (ItemStack itemStack : items) {
+				// Check if the ItemStack is of the AmmoItem type
 				if (isCompatibleBullet(itemStack.getItem(), gunStack, fireModeInstance)) {
 					availableBullets += itemStack.getCount();
 				}
 
+				// Break the loop if we've already found enough bullets to fill the gun to max
+				// capacity
 				if (availableBullets >= ammoNeeded) {
 					break;
 				}
@@ -1152,7 +1163,58 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 					return newAmmo;
 				} else {
 					int foundAmmoCount = 0;
+					for (ItemStack armorSlot : player.getArmorSlots()) {
+						if(armorSlot.getItem() instanceof ArmorItem) {
+							int i = 0;
+							for (ItemStack itemStack : SlotFeature.getSlotContents(armorSlot)) {
+								if (isCompatibleBullet(itemStack.getItem(), gunStack, fireModeInstance)) {
+									int availableBullets = itemStack.getCount();
 
+									if (availableBullets <= neededAmmo) {
+										// Consume all bullets from this stack
+										foundAmmoCount += availableBullets;
+										neededAmmo -= availableBullets;
+										SlotFeature.removeItemAt(armorSlot, i);
+									} else {
+										// Take only the bullets needed to fill the gun to max capacity
+										SlotFeature.shrinkItemAt(armorSlot, i, neededAmmo);
+										foundAmmoCount += neededAmmo;
+										neededAmmo = 0;
+									}
+
+									if (neededAmmo == 0) {
+										break; // Stop once the gun is full
+									}
+								}
+								i++;
+							}
+						}
+					}
+					if(hasFeature(gunStack, SlotFeature.class)) {
+						int i = 0;
+						for (ItemStack itemStack : SlotFeature.getSlotContents(gunStack)) {
+							if (isCompatibleBullet(itemStack.getItem(), gunStack, fireModeInstance)) {
+								int availableBullets = itemStack.getCount();
+
+								if (availableBullets <= neededAmmo) {
+									// Consume all bullets from this stack
+									foundAmmoCount += availableBullets;
+									neededAmmo -= availableBullets;
+									SlotFeature.removeItemAt(gunStack, i);
+								} else {
+									// Take only the bullets needed to fill the gun to max capacity
+									SlotFeature.shrinkItemAt(gunStack, i, neededAmmo);
+									foundAmmoCount += neededAmmo;
+									neededAmmo = 0;
+								}
+
+								if (neededAmmo == 0) {
+									break; // Stop once the gun is full
+								}
+							}
+							i++;
+						}
+					}
 					for (int i = 0; i < player.getInventory().items.size(); ++i) {
 						ItemStack inventoryItem = player.getInventory().items.get(i);
 						if (isCompatibleBullet(inventoryItem.getItem(), gunStack, fireModeInstance)) {
@@ -2473,46 +2535,19 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	}
 
 	// Bundle Code BEGIN
+	@Override
+	public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+		if(hasFeature(stack, SlotFeature.class))
+			return Optional.of(new BundleTooltip(NonNullList.of(ItemStack.EMPTY, SlotFeature.getSlotContents(stack).toArray(ItemStack[]::new)), Features.getEnabledFeatures(stack, SlotFeature.class).stream().mapToInt(e -> ((SlotFeature)e.feature()).maxWeight).sum()));
+		return Optional.empty();
+	}
 
 	@Override
-	public boolean overrideOtherStackedOnMe(
-		ItemStack pStack, ItemStack pOther, Slot pSlot, ClickAction pAction, Player pPlayer, SlotAccess pAccess) {
-		return stack(pStack, pOther, pAction, pPlayer, pAccess);
+	public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action, Player player, SlotAccess access) {
+		if(hasFeature(stack, SlotFeature.class))
+			return SlotFeature.itemStackedOn(stack, other, slot, action, player, access);
+		return super.overrideOtherStackedOnMe(stack, other, slot, action, player, access);
 	}
-
-	// Bundle Code
-	private static final int BAR_COLOR = Mth.color(0.4F, 0.4F, 1.0F);
-
-	public boolean isBarVisible(ItemStack pStack) {
-		return false;
-	}
-
-	public Optional<TooltipComponent> getTooltipImage(ItemStack pStack) {
-		NonNullList<ItemStack> nonnulllist = NonNullList.create();
-		getContents(pStack).forEach(nonnulllist::add);
-		var weight = getTotalWeight(pStack);
-		if (getMaxWeight(pStack) == 0)
-			return Optional.empty();
-		return Optional.of(new BundleTooltip(nonnulllist, weight));
-	}
-
-	public void onDestroyed(ItemEntity pItemEntity) {
-		ItemUtils.onContainerDestroyed(pItemEntity, getContents(pItemEntity.getItem()));
-	}
-
-	private void playRemoveOneSound(Entity pEntity) {
-		pEntity.playSound(SoundEvents.BUNDLE_REMOVE_ONE, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
-
-	private void playInsertSound(Entity pEntity) {
-		pEntity.playSound(SoundEvents.BUNDLE_INSERT, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
-
-	private void playDropContentsSound(Entity pEntity) {
-		pEntity.playSound(
-			SoundEvents.BUNDLE_DROP_CONTENTS, 0.8F, 0.8F + pEntity.level().getRandom().nextFloat() * 0.4F);
-	}
-
 	// Bundle Code END
 
 	public enum AnimationType {

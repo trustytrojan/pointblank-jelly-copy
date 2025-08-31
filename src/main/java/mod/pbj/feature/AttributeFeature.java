@@ -12,9 +12,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -37,12 +35,10 @@ public class AttributeFeature extends ConditionalFeature {
     }
 
 	@Override
-	public List<Component> getDescriptions() {
-		List<Component> components = new ArrayList<>();
-		components.add(MutableComponent.create(
+	public Component getDescription() {
+		return MutableComponent.create(
 				Component.translatable(baseAttribute.getDescriptionId()).getContents()
-		).append(": %s".formatted(getFormattedModifier(modifier))));
-		return components;
+		).append(": %s".formatted(getFormattedModifier(modifier)));
 	}
 
 	private String getFormattedModifier(AttributeModifier modifier) {

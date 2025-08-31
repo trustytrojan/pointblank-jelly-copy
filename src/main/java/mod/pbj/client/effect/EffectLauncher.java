@@ -1,18 +1,8 @@
 package mod.pbj.client.effect;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 import mod.pbj.Config;
-import mod.pbj.client.GunClientState;
-import mod.pbj.client.GunStateListener;
-import mod.pbj.client.GunStatePoseProvider;
+import mod.pbj.client.*;
 import mod.pbj.client.GunStatePoseProvider.PoseContext;
-import mod.pbj.client.PoseProvider;
-import mod.pbj.client.PositionProvider;
-import mod.pbj.client.VertexConsumers;
 import mod.pbj.feature.Features;
 import mod.pbj.item.GunItem;
 import mod.pbj.item.GunItem.FirePhase;
@@ -41,6 +31,9 @@ import net.minecraftforge.network.PacketDistributor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import software.bernie.geckolib.util.ClientUtils;
+
+import java.util.*;
+import java.util.function.Supplier;
 
 public class EffectLauncher implements GunStateListener {
 	private static final Logger LOGGER = LogManager.getLogger("pointblank");
@@ -253,7 +246,7 @@ public class EffectLauncher implements GunStateListener {
 	public static void broadcast(
 		Supplier<EffectBuilder<? extends EffectBuilder<?, ?>, ?>> effectSupplier,
 		Player sourcePlayer,
-		GunClientState state,
+		UUID stateId,
 		LivingEntity targetEntity,
 		SimpleHitResult hitResult) {
 		Level level = MiscUtil.getLevel(sourcePlayer);
@@ -266,7 +259,7 @@ public class EffectLauncher implements GunStateListener {
 						PacketDistributor.PLAYER.with(() -> nearbyPlayer),
 						new EffectBroadcastPacket(
 							sourcePlayer.getId(),
-							state.getId(),
+							stateId,
 							EffectRegistry.getEffectId(effectSupplier.get().getName()),
 							targetPos,
 							hitResult,
