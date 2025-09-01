@@ -1771,6 +1771,19 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 											(fireModeInstance.getDamage() * shotCount) / (modifiedBulletData.velocity() + 1f),
 											0,
 											modifiedBulletData.maxSpeedOffset());
+
+					if (LOGGER.isDebugEnabled()) {
+						LOGGER.debug(
+								"[PBJ] Computed bullet speed: speedOffset={}, dmg={}, shots={}, velocityField={}, maxSpeedOffset={}, resultSpeed={}, adjustedInacc={}, inaccField={}",
+								modifiedBulletData.speedOffset(),
+								fireModeInstance.getDamage(),
+								shotCount,
+								modifiedBulletData.velocity(),
+								modifiedBulletData.maxSpeedOffset(),
+								speed,
+								adjustedInaccuracy,
+								modifiedBulletData.inaccuracy());
+					}
 					ProjectileBulletEntity bullet;
 					float damage = fireModeInstance.getDamage();
 					bullet = new ProjectileBulletEntity(
@@ -1790,8 +1803,19 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 							player.getXRot(),
 							player.getYRot(),
 							0.0F,
-							speed,
+							speed * 0.5f,
 							(float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
+
+					if (LOGGER.isDebugEnabled()) {
+						Vec3 delta = bullet.getDeltaMovement();
+						LOGGER.debug(
+								"[PBJ] Bullet initial delta after shootFromRotation: corrId={}, vec=({},{},{}), speed={}, paramSpeed={}, scaledParamSpeed={}",
+								correlationId,
+								delta.x, delta.y, delta.z,
+								delta.length(),
+								speed,
+								speed * 0.5f);
+					}
 					player.level().addFreshEntity(bullet);
 				}
 				LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
