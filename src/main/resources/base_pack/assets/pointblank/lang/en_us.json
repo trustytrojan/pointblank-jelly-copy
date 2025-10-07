@@ -12,6 +12,15 @@
   "label.pointblank.fireMode.laser": "LASER",
   "label.pointblank.fireMode.shotgun": "SHOTGUN",
 
+  "attribute.name.pointblank.gun_damage_multiplier": "Gun Damage Multiplier",
+  "attribute.name.pointblank.ads_speed_multiplier": "Aim Down Sight Speed",
+  "attribute.name.pointblank.bullet_velocity_multiplier": "Bullet Velocity",
+  "attribute.name.pointblank.bullet_speed_offset_multiplier": "Bullet Speed Offset",
+  "attribute.name.pointblank.bullet_max_speed_offset_multiplier": "Bullet Max Speed Offset",
+  "attribute.name.pointblank.bullet_inaccuracy_multiplier": "Bullet Inaccuracy",
+  "attribute.name.pointblank.bullet_gravity_multiplier": "Bullet Gravity",
+  "attribute.name.pointblank.gun_weight": "Weapon Weight",
+
   "item.pointblank.glock17": "Glock-17",
   "item.pointblank.glock18": "Glock-18",
   "item.pointblank.m1911a1": "M1911A1",

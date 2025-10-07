@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.function.Predicate;
 import mod.pbj.client.GunClientState;
 import mod.pbj.item.GunItem;
+import mod.pbj.registry.AttributeRegistry;
 import mod.pbj.script.Script;
 import mod.pbj.util.Conditions;
+import mod.pbj.util.GunAttributeHelper;
 import mod.pbj.util.JsonUtil;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +48,12 @@ public class AdsSpeedFeature extends ConditionalFeature {
 					adsModifier *= adsFeature.getAdsMultiplier();
 			}
 		}
-		return Math.round(((GunItem)itemStack.getItem()).adsSpeed * adsModifier);
+                double attributeModifier =
+                        GunAttributeHelper.getPercentModifier(
+                                itemStack, AttributeRegistry.ADS_SPEED_MULTIPLIER.get());
+                adsModifier *= (float)(1.0D + attributeModifier);
+
+                return Math.round(((GunItem)itemStack.getItem()).adsSpeed * adsModifier);
 	}
 
 	public float getAdsMultiplier() {
