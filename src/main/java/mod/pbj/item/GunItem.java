@@ -1751,51 +1751,18 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 				List<BlockPos> blockPosToDestroy = new ArrayList<>();
 
 				// PBJ code to fire projectile bullets instead of hitscan
-                                BulletData modifiedBulletData = this.bulletData;
-                                if (modifiedBulletData != null) {
-                                        List<Features.EnabledFeature> modifiers =
-                                                        Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
-                                        for (Features.EnabledFeature feature : modifiers) {
-                                                BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
-                                                modifiedBulletData = new BulletData(
-                                                                modifiedBulletData.velocity() + mod.getVelocityModifier(),
-                                                                modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
-                                                                modifiedBulletData.maxSpeedOffset() +
-                                                                                mod.getMaxSpeedOffsetModifier(),
-                                                                modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
-                                                                modifiedBulletData.gravity() + mod.getGravityModifier());
-                                        }
-
-                                        double velocityPercent =
-                                                GunAttributeHelper.getPercentModifier(
-                                                        itemStack, AttributeRegistry.BULLET_VELOCITY_MULTIPLIER.get());
-                                        double speedOffsetPercent =
-                                                GunAttributeHelper.getPercentModifier(
-                                                        itemStack, AttributeRegistry.BULLET_SPEED_OFFSET_MULTIPLIER.get());
-                                        double maxSpeedOffsetPercent =
-                                                GunAttributeHelper.getPercentModifier(
-                                                        itemStack,
-                                                        AttributeRegistry.BULLET_MAX_SPEED_OFFSET_MULTIPLIER.get());
-                                        double inaccuracyPercent =
-                                                GunAttributeHelper.getPercentModifier(
-                                                        itemStack, AttributeRegistry.BULLET_INACCURACY_MULTIPLIER.get());
-                                        double gravityPercent =
-                                                GunAttributeHelper.getPercentModifier(
-                                                        itemStack, AttributeRegistry.BULLET_GRAVITY_MULTIPLIER.get());
-
-                                        modifiedBulletData = new BulletData(
-                                                        (float)(modifiedBulletData.velocity() * (1.0D + velocityPercent)),
-                                                        (float)(modifiedBulletData.speedOffset() * (1.0D + speedOffsetPercent)),
-                                                        (float)(
-                                                                        modifiedBulletData.maxSpeedOffset()
-                                                                                        * (1.0D + maxSpeedOffsetPercent)),
-                                                        (float)(
-                                                                        modifiedBulletData.inaccuracy()
-                                                                                        * (1.0D + inaccuracyPercent)),
-                                                        (float)(
-                                                                        modifiedBulletData.gravity()
-                                                                                        * (1.0D + gravityPercent)));
-                                }
+				BulletData modifiedBulletData = this.bulletData;
+				List<Features.EnabledFeature> modifiers =
+						Features.getEnabledFeatures(itemStack, BulletModifierFeature.class);
+				for (Features.EnabledFeature feature : modifiers) {
+					BulletModifierFeature mod = (BulletModifierFeature)feature.feature();
+					modifiedBulletData = new BulletData(
+							modifiedBulletData.velocity() + mod.getVelocityModifier(),
+							modifiedBulletData.speedOffset() + mod.getSpeedOffsetModifier(),
+							modifiedBulletData.maxSpeedOffset() + mod.getMaxSpeedOffsetModifier(),
+							modifiedBulletData.inaccuracy() + mod.getInaccuracyModifier(),
+							modifiedBulletData.gravity() + mod.getGravityModifier());
+				}
 
 				for (int i = 0; i < shotCount; i++) {
 					float speed =
@@ -1818,8 +1785,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 								modifiedBulletData.inaccuracy());
 					}
 					ProjectileBulletEntity bullet;
-                                        float damage = fireModeInstance.getDamage();
-                                        damage *= DamageFeature.getHitScanDamageModifier(itemStack);
+					float damage = fireModeInstance.getDamage();
 					bullet = new ProjectileBulletEntity(
 							player,
 							player.level(),

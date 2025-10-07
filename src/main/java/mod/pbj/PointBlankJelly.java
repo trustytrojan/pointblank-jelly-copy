@@ -32,10 +32,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.VillagerTrades;
@@ -108,8 +104,7 @@ public class PointBlankJelly {
 		ExtensionRegistry.registerItemsFromExtensions(this.extensionRegistry, modEventBus);
 		ParticleRegistry.PARTICLES.register(modEventBus);
 		SoundRegistry.SOUNDS.register(modEventBus);
-                AttributeRegistry.ATTRIBUTES.register(modEventBus);
-                ItemRegistry.ITEMS.register(modEventBus);
+		ItemRegistry.ITEMS.register(modEventBus);
 		ItemRegistry.TABS.register(modEventBus);
 		BlockEntityRegistry.BLOCK_ENTITY_TYPES.register(modEventBus);
 		BlockRegistry.BLOCKS.register(modEventBus);
@@ -180,39 +175,34 @@ public class PointBlankJelly {
 
 	private void loadComplete(FMLLoadCompleteEvent event) {}
 
-        @SubscribeEvent
-        public void onVillagerTradesEvent(VillagerTradesEvent event) {
-                if (event.getType() == VillagerRegistry.ARMS_DEALER_PROFESSION.get()) {
-                        for (Map.Entry<String, Supplier<? extends Item>> e : ItemRegistry.ITEMS.getItemsByName().entrySet()) {
-                                Item item = e.getValue().get();
-                                if (item instanceof Tradeable tradeableItem) {
-                                        float price = tradeableItem.getPrice();
-                                        int tradeLevel = tradeableItem.getTradeLevel();
-                                        if (!Float.isNaN(price) && tradeLevel >= 1 && tradeLevel <= 5) {
-                                                List<VillagerTrades.ItemListing> levelTrades = event.getTrades().get(tradeLevel);
-                                                if (levelTrades != null) {
-                                                        int emeraldCount = (int)Math.round((double)price / Config.emeraldExchangeRate);
-                                                        if (emeraldCount > 0) {
-                                                                ItemsAndEmeraldsToItems trade = new ItemsAndEmeraldsToItems(
-                                                                        Items.EMERALD,
-                                                                        emeraldCount,
-                                                                        item,
-                                                                        tradeableItem.getBundleQuantity(),
-                                                                        16,
-                                                                        1);
-                                                                levelTrades.add(trade);
-                                                        }
-                                                }
-                                        }
-                                }
-                        }
-                }
-        }
+	@SubscribeEvent
+	public void onVillagerTradesEvent(VillagerTradesEvent event) {
+		if (event.getType() == VillagerRegistry.ARMS_DEALER_PROFESSION.get()) {
+			for (Map.Entry<String, Supplier<? extends Item>> e : ItemRegistry.ITEMS.getItemsByName().entrySet()) {
+				Item item = e.getValue().get();
+				if (item instanceof Tradeable tradeableItem) {
+					float price = tradeableItem.getPrice();
+					int tradeLevel = tradeableItem.getTradeLevel();
+					if (!Float.isNaN(price) && tradeLevel >= 1 && tradeLevel <= 5) {
+						List<VillagerTrades.ItemListing> levelTrades = event.getTrades().get(tradeLevel);
+						if (levelTrades != null) {
+							int emeraldCount = (int)Math.round((double)price / Config.emeraldExchangeRate);
+							if (emeraldCount > 0) {
+								ItemsAndEmeraldsToItems trade = new ItemsAndEmeraldsToItems(
+									Items.EMERALD, emeraldCount, item, tradeableItem.getBundleQuantity(), 16, 1);
+								levelTrades.add(trade);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 
-        @SubscribeEvent
-        public void onLivingDrops(LivingDropsEvent event) {
-                float dropChance = (float)Config.itemDropChance;
-                if (!MiscUtil.isNearlyZero(dropChance)) {
+	@SubscribeEvent
+	public void onLivingDrops(LivingDropsEvent event) {
+		float dropChance = (float)Config.itemDropChance;
+		if (!MiscUtil.isNearlyZero(dropChance)) {
 			float randomNumber = this.random.nextFloat();
 			if (event.getEntity() instanceof Monster && randomNumber < dropChance) {
 				ItemStack itemStackToDrop = new ItemStack(
@@ -227,73 +217,25 @@ public class PointBlankJelly {
 			}
 		}
 	}
-        private static ItemStack currentHeldItem = ItemStack.EMPTY;
-        @SubscribeEvent
-        public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-                if (event.phase != TickEvent.Phase.END) {
-                        return;
-                }
+	private static ItemStack currentHeldItem = ItemStack.EMPTY;
+	@SubscribeEvent
+	public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+		// Cancel sprint
+		ItemStack itemStack = event.player.getMainHandItem();
+		if (itemStack != null && itemStack.getItem() instanceof GunItem && GunItem.isAiming(itemStack)) {
+			event.player.setSprinting(false);
+		}
 
-                Player player = event.player;
-                this.updateWeightModifier(player);
-
-                // Cancel sprint
-                ItemStack itemStack = player.getMainHandItem();
-                if (itemStack != null && itemStack.getItem() instanceof GunItem && GunItem.isAiming(itemStack)) {
-                        player.setSprinting(false);
-                }
-
-                if (itemStack != null) {
-                        if (itemStack != currentHeldItem) {
-                                if (currentHeldItem.getItem() instanceof GunItem gun) {
-                                        if (GunClientState.getState(GunItem.getItemStackId(currentHeldItem)).isReloading()) {
-                                                gun.cancelReload(currentHeldItem);
-                                        }
-                                }
-                        }
-                }
-        }
-
-        private void updateWeightModifier(Player player) {
-                AttributeInstance movement = player.getAttribute(Attributes.MOVEMENT_SPEED);
-                if (movement == null) {
-                        return;
-                }
-
-                AttributeModifier existing = movement.getModifier(AttributeRegistry.WEIGHT_MOVEMENT_MODIFIER_ID);
-                ItemStack mainHand = player.getMainHandItem();
-                if (!(mainHand.getItem() instanceof GunItem)) {
-                        if (existing != null) {
-                                movement.removeModifier(existing);
-                        }
-                        return;
-                }
-
-                double weightPercent =
-                        GunAttributeHelper.getPercentModifier(
-                                mainHand, AttributeRegistry.GUN_WEIGHT_MULTIPLIER.get());
-                if (Math.abs(weightPercent) <= 1.0E-4) {
-                        if (existing != null) {
-                                movement.removeModifier(existing);
-                        }
-                        return;
-                }
-
-                AttributeModifier modifier =
-                        new AttributeModifier(
-                                AttributeRegistry.WEIGHT_MOVEMENT_MODIFIER_ID,
-                                "PointBlank Gun Weight",
-                                -weightPercent,
-                                AttributeModifier.Operation.MULTIPLY_TOTAL);
-                if (existing != null) {
-                        if (existing.getAmount() == modifier.getAmount()) {
-                                return;
-                        }
-                        movement.removeModifier(existing);
-                }
-
-                movement.addTransientModifier(modifier);
-        }
+		if (itemStack != null) {
+			if (itemStack != currentHeldItem) {
+				if (currentHeldItem.getItem() instanceof GunItem gun) {
+					if (GunClientState.getState(GunItem.getItemStackId(currentHeldItem)).isReloading()) {
+						gun.cancelReload(currentHeldItem);
+					}
+				}
+			}
+		}
+	}
 
 	@SubscribeEvent
 	public void onHarvestCheck(PlayerEvent.HarvestCheck check) {
