@@ -4,9 +4,7 @@ import com.google.gson.JsonObject;
 import java.util.List;
 import java.util.function.Predicate;
 import mod.pbj.script.Script;
-import mod.pbj.registry.AttributeRegistry;
 import mod.pbj.util.Conditions;
-import mod.pbj.util.GunAttributeHelper;
 import mod.pbj.util.JsonUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -63,12 +61,7 @@ public class DamageFeature extends ConditionalFeature {
 				hitScanDamageModifier *= damageFeature.getHitScanDamageModifier();
 		}
 
-                double attributeModifier =
-                        GunAttributeHelper.getPercentModifier(
-                                itemStack, AttributeRegistry.GUN_DAMAGE_MULTIPLIER.get());
-                hitScanDamageModifier *= (float)(1.0D + attributeModifier);
-
-                return Mth.clamp(hitScanDamageModifier, 0.01F, 10.0F);
+		return Mth.clamp(hitScanDamageModifier, 0.01F, 10.0F);
 	}
 
 	@Override
