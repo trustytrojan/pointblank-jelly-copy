@@ -28,13 +28,15 @@ public class AdvancedRecoilController implements GunStateListener {
 
     private double remainingKickPitch = 0;
     private double remainingKickYaw = 0;
-    
+
     private double remainingPitchToRecover = 0;
     private double remainingYawToRecover = 0;
-    
+
 
     private float burstStartPitch;
     private float burstStartYaw;
+
+    private long lastUpdateTime = -1L;
     
     // NOVA STATE MACHINE ROBUSTA
     private RecoilState currentState = RecoilState.IDLE;
@@ -106,13 +108,23 @@ public class AdvancedRecoilController implements GunStateListener {
     @Override
     public void onRenderTick(LivingEntity player, GunClientState state, ItemStack itemStack,
                            ItemDisplayContext itemDisplayContext, float partialTicks) {
-        
-        
-        applySmoothRecoil(player);
-        
+
+        long currentTime = System.nanoTime();
+        double deltaSeconds = 0.0;
+        if (lastUpdateTime != -1L) {
+            deltaSeconds = (currentTime - lastUpdateTime) / 1_000_000_000.0;
+        }
+        lastUpdateTime = currentTime;
+
+        if (deltaSeconds <= 0.0) {
+            return;
+        }
+
+        applySmoothRecoil(player, deltaSeconds);
+
 
         if (currentState == RecoilState.RECOVERING) {
-            applyRecovery(player);
+            applyRecovery(player, deltaSeconds);
         }
     }
 
@@ -184,11 +196,13 @@ public class AdvancedRecoilController implements GunStateListener {
         }
     }
 
-    private void applySmoothRecoil(LivingEntity player) {
+    private void applySmoothRecoil(LivingEntity player, double deltaSeconds) {
         if (remainingKickPitch != 0 || remainingKickYaw != 0) {
 
-            double pitchToApply = remainingKickPitch * 0.15;
-            double yawToApply = remainingKickYaw * 0.15;
+            double factor = computeDeltaFactor(0.15, deltaSeconds);
+
+            double pitchToApply = remainingKickPitch * factor;
+            double yawToApply = remainingKickYaw * factor;
 
             player.setXRot(player.getXRot() + (float)pitchToApply);
             player.setYRot(player.getYRot() + (float)yawToApply);
@@ -202,9 +216,9 @@ public class AdvancedRecoilController implements GunStateListener {
         }
     }
 
-    private void applyRecovery(LivingEntity player) {
-        double pitchRecoveryThisFrame = remainingPitchToRecover * verticalSmoothness;
-        double yawRecoveryThisFrame = remainingYawToRecover * horizontalSmoothness;
+    private void applyRecovery(LivingEntity player, double deltaSeconds) {
+        double pitchRecoveryThisFrame = remainingPitchToRecover * computeDeltaFactor(verticalSmoothness, deltaSeconds);
+        double yawRecoveryThisFrame = remainingYawToRecover * computeDeltaFactor(horizontalSmoothness, deltaSeconds);
 
         player.setXRot(player.getXRot() + (float)pitchRecoveryThisFrame);
         player.setYRot(player.getYRot() + (float)yawRecoveryThisFrame);
@@ -222,6 +236,23 @@ public class AdvancedRecoilController implements GunStateListener {
         currentState = RecoilState.IDLE;
         remainingPitchToRecover = 0;
         remainingYawToRecover = 0;
+    }
+
+    private double computeDeltaFactor(double basePerFrame, double deltaSeconds) {
+        if (deltaSeconds <= 0.0) {
+            return 0.0;
+        }
+
+        double clampedBase = Mth.clamp(basePerFrame, 0.0, 1.0);
+        if (clampedBase == 0.0) {
+            return 0.0;
+        }
+
+        double framesAt60Fps = deltaSeconds * 60.0;
+        double remainingRatio = 1.0 - clampedBase;
+        double factor = 1.0 - Math.pow(remainingRatio, framesAt60Fps);
+
+        return Mth.clamp(factor, 0.0, 1.0);
     }
 
     private double calculateHorizontalRecoil() {
