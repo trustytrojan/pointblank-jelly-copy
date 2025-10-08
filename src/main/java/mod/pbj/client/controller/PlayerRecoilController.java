@@ -37,11 +37,7 @@ public class PlayerRecoilController implements GunStateListener {
 
 	private double remainingPitchToRecover = 0.0;
 
-        private static final double RECOVERY_SMOOTHNESS = 0.25;
-        private static final double TARGET_FRAME_RATE = 60.0;
-        private static final double RECOVERY_SMOOTHNESS_PER_SECOND = RECOVERY_SMOOTHNESS * TARGET_FRAME_RATE;
-
-        private long lastUpdateTimeNanos;
+	private static final double RECOVERY_SMOOTHNESS = 0.25;
 
 	public PlayerRecoilController(double amplitude, double maxPitch, double duration) {
 		this.currentState = PlayerRecoilController.State.IDLE;
@@ -65,23 +61,12 @@ public class PlayerRecoilController implements GunStateListener {
 		ItemStack itemStack,
 		ItemDisplayContext itemDisplayContext,
 		float partialTicks) {
-                long currentTime = System.nanoTime();
-                double deltaSeconds = 0.0;
-                if (this.lastUpdateTimeNanos != 0L) {
-                        deltaSeconds = (double)(currentTime - this.lastUpdateTimeNanos) * 1.0E-9;
-                }
+		if (this.currentState != PlayerRecoilController.State.IDLE) {
+			this.prevProgress = this.progress;
+			this.progress = this.getProgress(state, partialTicks);
+			
 
-                if (deltaSeconds <= 0.0) {
-                        this.lastUpdateTimeNanos = currentTime;
-                        return;
-                }
-
-                if (this.currentState != PlayerRecoilController.State.IDLE) {
-                        this.prevProgress = this.progress;
-                        this.progress = this.getProgress(state, partialTicks);
-
-
-                        if (this.currentState == PlayerRecoilController.State.RECOILING && this.progress >= (double)1.0F) {
+			if (this.currentState == PlayerRecoilController.State.RECOILING && this.progress >= (double)1.0F) {
 
 				this.currentState = PlayerRecoilController.State.RESETTING;
 				this.remainingPitchToRecover = this.accumulatedRecoilPitch * RECOVERY_RATIO;
@@ -89,26 +74,25 @@ public class PlayerRecoilController implements GunStateListener {
 			}
 			
 
-                        if (this.currentState == PlayerRecoilController.State.RESETTING) {
+			if (this.currentState == PlayerRecoilController.State.RESETTING) {
+				
+				double recoveryStep = this.remainingPitchToRecover * RECOVERY_SMOOTHNESS;
+				
+				float prevPitch = player.getXRot();
+				float newXRot = (float)(prevPitch - recoveryStep);
+				
 
-                                double recoveryFactor = Mth.clamp(RECOVERY_SMOOTHNESS_PER_SECOND * deltaSeconds, 0.0, 1.0);
-                                double recoveryStep = this.remainingPitchToRecover * recoveryFactor;
+				player.setXRot(newXRot);
+				
 
-                                float prevPitch = player.getXRot();
-                                float newXRot = (float)(prevPitch - recoveryStep);
+				this.remainingPitchToRecover -= recoveryStep;
+				
 
-
-                                player.setXRot(newXRot);
-
-
-                                this.remainingPitchToRecover -= recoveryStep;
-
-
-                                if (Math.abs(this.remainingPitchToRecover) < 0.01) {
-                                        this.currentState = PlayerRecoilController.State.IDLE;
-                                        this.remainingPitchToRecover = 0.0;
-                                }
-                        } else {
+				if (Math.abs(this.remainingPitchToRecover) < 0.01) {
+					this.currentState = PlayerRecoilController.State.IDLE;
+					this.remainingPitchToRecover = 0.0;
+				}
+			} else {
 
 				if (this.isForward && this.progress > middleProgress) {
 					this.isForward = false;
@@ -136,18 +120,15 @@ public class PlayerRecoilController implements GunStateListener {
 					this.accumulatedRecoilPitch += this.dPitch;
 				}
 			}
-                }
+		}
+	}
 
-                this.lastUpdateTimeNanos = currentTime;
-        }
-
-        public void onStartFiring(LivingEntity player, GunClientState state, ItemStack itemStack) {
-                this.isForward = true;
-                this.currentState = PlayerRecoilController.State.RECOILING;
+	public void onStartFiring(LivingEntity player, GunClientState state, ItemStack itemStack) {
+		this.isForward = true;
+		this.currentState = PlayerRecoilController.State.RECOILING;
 		this.elapsedTime = -1;
 		this.startTime = System.nanoTime();
-                this.startPitch = player.getXRot();
-                this.lastUpdateTimeNanos = System.nanoTime();
+		this.startPitch = player.getXRot();
 		this.progress = this.prevProgress = 0.0F;
 		this.actualAmplitude = state.isAiming() ? this.amplitude * (double)0.5F : this.amplitude;
 		this.actualAmplitude *= RecoilFeature.getRecoilModifier(itemStack);
