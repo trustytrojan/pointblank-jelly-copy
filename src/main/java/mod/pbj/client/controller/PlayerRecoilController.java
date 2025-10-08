@@ -39,7 +39,6 @@ public class PlayerRecoilController implements GunStateListener {
 
         private static final double RECOVERY_SMOOTHNESS = 0.25;
         private static final double TARGET_FRAME_RATE = 60.0;
-        private static final double RECOVERY_SMOOTHNESS_PER_SECOND = RECOVERY_SMOOTHNESS * TARGET_FRAME_RATE;
 
         private long lastUpdateTimeNanos;
 
@@ -91,7 +90,8 @@ public class PlayerRecoilController implements GunStateListener {
 
                         if (this.currentState == PlayerRecoilController.State.RESETTING) {
 
-                                double recoveryFactor = Mth.clamp(RECOVERY_SMOOTHNESS_PER_SECOND * deltaSeconds, 0.0, 1.0);
+                                double frames = deltaSeconds * TARGET_FRAME_RATE;
+                                double recoveryFactor = Mth.clamp(1.0 - Math.pow(1.0 - RECOVERY_SMOOTHNESS, frames), 0.0, 1.0);
                                 double recoveryStep = this.remainingPitchToRecover * recoveryFactor;
 
                                 float prevPitch = player.getXRot();
