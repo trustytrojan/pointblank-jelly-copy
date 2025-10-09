@@ -31,7 +31,7 @@ public class PlayerRecoilController implements GunStateListener {
 	private State currentState;
 
 	
-	private double accumulatedRecoilPitch = 0.0;
+        private double accumulatedRecoilPitch = 0.0;
 
 	private float baselinePitch;
 
@@ -61,37 +61,38 @@ public class PlayerRecoilController implements GunStateListener {
 		ItemStack itemStack,
 		ItemDisplayContext itemDisplayContext,
 		float partialTicks) {
-		if (this.currentState != PlayerRecoilController.State.IDLE) {
-			this.prevProgress = this.progress;
-			this.progress = this.getProgress(state, partialTicks);
-			
+                if (this.currentState != PlayerRecoilController.State.IDLE) {
+                        this.reconcileManualCompensation(player);
+                        this.prevProgress = this.progress;
+                        this.progress = this.getProgress(state, partialTicks);
 
-			if (this.currentState == PlayerRecoilController.State.RECOILING && this.progress >= (double)1.0F) {
 
-				this.currentState = PlayerRecoilController.State.RESETTING;
-				this.remainingPitchToRecover = this.accumulatedRecoilPitch * RECOVERY_RATIO;
-				this.accumulatedRecoilPitch = 0.0; // Zera a dívida de recuo após iniciar o recovery
-			}
-			
+                        if (this.currentState == PlayerRecoilController.State.RECOILING && this.progress >= (double)1.0F) {
 
-			if (this.currentState == PlayerRecoilController.State.RESETTING) {
-				
-				double recoveryStep = this.remainingPitchToRecover * RECOVERY_SMOOTHNESS;
-				
-				float prevPitch = player.getXRot();
-				float newXRot = (float)(prevPitch - recoveryStep);
-				
+                                this.currentState = PlayerRecoilController.State.RESETTING;
+                                this.remainingPitchToRecover = this.accumulatedRecoilPitch * RECOVERY_RATIO;
+                        }
 
-				player.setXRot(newXRot);
-				
 
-				this.remainingPitchToRecover -= recoveryStep;
-				
+                        if (this.currentState == PlayerRecoilController.State.RESETTING) {
 
-				if (Math.abs(this.remainingPitchToRecover) < 0.01) {
-					this.currentState = PlayerRecoilController.State.IDLE;
-					this.remainingPitchToRecover = 0.0;
-				}
+                                double recoveryStep = this.remainingPitchToRecover * RECOVERY_SMOOTHNESS;
+
+                                float prevPitch = player.getXRot();
+                                float newXRot = (float)(prevPitch - recoveryStep);
+
+
+                                player.setXRot(newXRot);
+
+
+                                this.accumulatedRecoilPitch -= recoveryStep;
+                                this.remainingPitchToRecover -= recoveryStep;
+
+
+                                if (Math.abs(this.remainingPitchToRecover) < 0.01) {
+                                        this.currentState = PlayerRecoilController.State.IDLE;
+                                        this.remainingPitchToRecover = 0.0;
+                                }
 			} else {
 
 				if (this.isForward && this.progress > middleProgress) {
@@ -111,15 +112,15 @@ public class PlayerRecoilController implements GunStateListener {
 				
 
 				if (!this.isForward) {
-					if ((double)newXRot < this.startPitch) {
-						player.setXRot(newXRot);
-						this.accumulatedRecoilPitch += this.dPitch;
-					}
-				} else {
-					player.setXRot(newXRot);
-					this.accumulatedRecoilPitch += this.dPitch;
-				}
-			}
+                                        if ((double)newXRot < this.startPitch) {
+                                                player.setXRot(newXRot);
+                                                this.accumulatedRecoilPitch += this.dPitch;
+                                        }
+                                } else {
+                                        player.setXRot(newXRot);
+                                        this.accumulatedRecoilPitch += this.dPitch;
+                                }
+                        }
 		}
 	}
 
@@ -135,9 +136,9 @@ public class PlayerRecoilController implements GunStateListener {
 		
 
 		if (state.getTotalUninterruptedShots() == 1) {
-			this.baselinePitch = player.getXRot();
-			this.accumulatedRecoilPitch = 0.0;
-		}
+                        this.baselinePitch = player.getXRot();
+                        this.accumulatedRecoilPitch = 0.0;
+                }
 
 		if (state.getTotalUninterruptedShots() <= 1 || this.startPitch > this.initialPitch) {
 			this.initialPitch = this.startPitch;
@@ -160,11 +161,21 @@ public class PlayerRecoilController implements GunStateListener {
 		return progress;
 	}
 
-	private enum State {
-		IDLE,
-		RECOILING,
-		RESETTING;
+        private enum State {
+                IDLE,
+                RECOILING,
+                RESETTING;
 
-		State() {}
-	}
+                State() {}
+        }
+
+        private void reconcileManualCompensation(LivingEntity player) {
+                float expectedPitch = this.baselinePitch + (float)this.accumulatedRecoilPitch;
+                float manualDelta = player.getXRot() - expectedPitch;
+                if (Math.abs(manualDelta) > 1.0E-4F) {
+                        this.accumulatedRecoilPitch += manualDelta;
+                        this.startPitch += manualDelta;
+                        this.initialPitch += manualDelta;
+                }
+        }
 }
