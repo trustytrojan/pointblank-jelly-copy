@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 
 public class PlayerRecoilController implements GunStateListener {
 
-        private static final double RECOVERY_RATIO = 0.4;
+        private static final double DEFAULT_RECOVERY_RATIO = 0.4;
         private static final double BASELINE_RESET_THRESHOLD = 5.0F;
         private static final double TARGET_FRAME_RATE = 60.0F;
         private static final double middleProgress = (double)1.0F - Math.sqrt(2.0F) / (double)2.0F;
@@ -30,6 +30,8 @@ public class PlayerRecoilController implements GunStateListener {
         private long nanoSecPerTransition;
         private final long resetDurationNano;
         private State currentState;
+
+        private double recoveryRatio = DEFAULT_RECOVERY_RATIO;
 
 
         private double accumulatedRecoilPitch = 0.0;
@@ -159,13 +161,14 @@ public class PlayerRecoilController implements GunStateListener {
 
         public void onStartFiring(LivingEntity player, GunClientState state, ItemStack itemStack) {
                 this.isForward = true;
-		this.currentState = PlayerRecoilController.State.RECOILING;
+                this.currentState = PlayerRecoilController.State.RECOILING;
 		this.elapsedTime = -1;
 		this.startTime = System.nanoTime();
 		this.startPitch = player.getXRot();
 		this.progress = this.prevProgress = 0.0F;
                 this.actualAmplitude = state.isAiming() ? this.amplitude * (double)0.5F : this.amplitude;
                 this.actualAmplitude *= RecoilFeature.getRecoilModifier(itemStack);
+                this.recoveryRatio = this.computeRecoveryRatio(this.actualAmplitude);
 
 
                 if (state.getTotalUninterruptedShots() == 1) {
@@ -237,7 +240,7 @@ public class PlayerRecoilController implements GunStateListener {
                         return 0.0;
                 }
 
-                double targetPitch = (double)this.baselinePitch + totalRecoil * (1.0 - RECOVERY_RATIO);
+                double targetPitch = (double)this.baselinePitch + totalRecoil * (1.0 - this.recoveryRatio);
                 double currentPitch = player.getXRot();
                 return currentPitch - targetPitch;
         }
@@ -250,5 +253,15 @@ public class PlayerRecoilController implements GunStateListener {
                 double frames = deltaSeconds * TARGET_FRAME_RATE;
                 double smoothingFactor = 1.0 - Math.pow(1.0 - RECOVERY_SMOOTHNESS, frames);
                 return Mth.clamp(smoothingFactor, 0.0, 1.0);
+        }
+
+        private double computeRecoveryRatio(double shotAmplitude) {
+                double absMaxPitch = Math.abs(this.maxPitch);
+                if (!(absMaxPitch > 1.0E-4) || !(shotAmplitude > 1.0E-4)) {
+                        return DEFAULT_RECOVERY_RATIO;
+                }
+
+                double ratio = shotAmplitude / (absMaxPitch + shotAmplitude);
+                return Mth.clamp(ratio, 1.0E-3, 0.95);
         }
 }
