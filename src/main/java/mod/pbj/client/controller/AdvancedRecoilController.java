@@ -2,6 +2,7 @@ package mod.pbj.client.controller;
 
 import mod.pbj.client.GunClientState;
 import mod.pbj.client.GunStateListener;
+import mod.pbj.feature.RecoilFeature;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +22,8 @@ public class AdvancedRecoilController implements GunStateListener {
     private final double horizontalSmoothness;
     private final double horizontalRandomness;
     private final String pattern;
+    private final double baseApplyFactor;
+    private double currentApplyFactor;
 
     private double accumulatedRecoilPitch = 0;
     private double accumulatedRecoilYaw = 0;
@@ -46,7 +49,7 @@ public class AdvancedRecoilController implements GunStateListener {
 
     public AdvancedRecoilController(double verticalAmplitude, double verticalRecovery, double verticalSmoothness,
                                   double horizontalAmplitude, double horizontalRecovery, double horizontalSmoothness,
-                                  double horizontalRandomness, String pattern) {
+                                  double horizontalRandomness, String pattern, double baseApplyFactor) {
         this.verticalAmplitude = verticalAmplitude;
         this.verticalRecovery = verticalRecovery;
         this.verticalSmoothness = Mth.clamp(verticalSmoothness, 0.01, 1.0);
@@ -55,6 +58,8 @@ public class AdvancedRecoilController implements GunStateListener {
         this.horizontalSmoothness = Mth.clamp(horizontalSmoothness, 0.01, 1.0);
         this.horizontalRandomness = horizontalRandomness;
         this.pattern = pattern;
+        this.baseApplyFactor = baseApplyFactor;
+        this.currentApplyFactor = baseApplyFactor;
     }
 
     @Override
@@ -75,8 +80,20 @@ public class AdvancedRecoilController implements GunStateListener {
         }
 
 
-        double verticalKick = -verticalAmplitude;
-        double horizontalKick = calculateHorizontalRecoil();
+        // Split the recoil reduction 50/50 between vertical and horizontal axes
+        float recoilModifier = RecoilFeature.getRecoilModifier(itemStack); // e.g., 0.8 reduces 20%
+        double axisFactor = 0.5 * (1.0 + (double)recoilModifier); // 0.8 -> 0.9; 1.2 -> 1.1
+        axisFactor = Mth.clamp(axisFactor, 0.0, 10.0);
+
+        float vMul = 1.0f;
+        float hMul = 1.0f;
+        try {
+            vMul = mod.pbj.feature.AdvancedRecoilModifierFeature.getEffectiveVerticalMultiplier(itemStack);
+            hMul = mod.pbj.feature.AdvancedRecoilModifierFeature.getEffectiveHorizontalMultiplier(itemStack);
+        } catch (Throwable ignored) {}
+
+        double verticalKick = -verticalAmplitude * axisFactor * vMul;
+        double horizontalKick = calculateHorizontalRecoil() * axisFactor * hMul;
 
         this.remainingKickPitch += verticalKick;
         this.remainingKickYaw += horizontalKick;
@@ -119,6 +136,14 @@ public class AdvancedRecoilController implements GunStateListener {
         if (deltaSeconds <= 0.0) {
             return;
         }
+
+        // Update current apply factor based on features and base setting
+        double applyFactor = this.baseApplyFactor;
+        try {
+            float mul = mod.pbj.feature.AdvancedRecoilModifierFeature.getEffectiveApplyFactorMultiplier(itemStack);
+            applyFactor *= mul;
+        } catch (Throwable ignored) {}
+        this.currentApplyFactor = Mth.clamp(applyFactor, 0.0, 1.0);
 
         applySmoothRecoil(player, deltaSeconds);
 
@@ -199,7 +224,7 @@ public class AdvancedRecoilController implements GunStateListener {
     private void applySmoothRecoil(LivingEntity player, double deltaSeconds) {
         if (remainingKickPitch != 0 || remainingKickYaw != 0) {
 
-            double factor = computeDeltaFactor(0.15, deltaSeconds);
+            double factor = computeDeltaFactor(this.currentApplyFactor, deltaSeconds);
 
             double pitchToApply = remainingKickPitch * factor;
             double yawToApply = remainingKickYaw * factor;

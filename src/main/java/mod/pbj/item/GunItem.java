@@ -252,6 +252,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	public double horizontalRandomness = 0.0;
 
 	public String recoilPattern = "default";
+	public double recoilApplyFactor = 0.15;
 	@Nullable private Script script = null;
 
 	public GunItem(Builder builder, String namespace) {
@@ -273,6 +274,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		this.horizontalSmoothness = builder.horizontalSmoothness;
 		this.horizontalRandomness = builder.horizontalRandomness;
 		this.recoilPattern = builder.recoilPattern;
+		this.recoilApplyFactor = builder.recoilApplyFactor;
 		this.modelScale = builder.modelScale;
 		this.tradePrice = builder.tradePrice;
 		this.tradeLevel = builder.tradeLevel;
@@ -1785,7 +1787,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 								modifiedBulletData.inaccuracy());
 					}
 					ProjectileBulletEntity bullet;
-					float damage = fireModeInstance.getDamage();
+					float damage = mod.pbj.feature.DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
 					bullet = new ProjectileBulletEntity(
 							player,
 							player.level(),
@@ -2105,7 +2107,8 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
                 new AdvancedRecoilController(
                     this.verticalAmplitude, this.verticalRecovery, this.verticalSmoothness,
                     this.horizontalAmplitude, this.horizontalRecovery, this.horizontalSmoothness,
-                    this.horizontalRandomness, this.recoilPattern
+                    this.horizontalRandomness, this.recoilPattern,
+                    this.recoilApplyFactor
                 )
             );
             LOGGER.debug("AdvancedRecoilController added for state {}", stateId);
@@ -2900,7 +2903,8 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		private String scopeOverlay;
 		private String reticleOverlay;
 		private String targetLockOverlay;
-		private final List<PhasedReload> phasedReloads = new ArrayList<>();
+        private final List<PhasedReload> phasedReloads = new ArrayList<>();
+        public double recoilApplyFactor = 0.15;
 		private final ConditionalAnimationProvider.Builder drawAnimationsBuilder =
 			new ConditionalAnimationProvider.Builder();
 		private final ConditionalAnimationProvider.Builder idleAnimationBuilder =
@@ -3666,6 +3670,9 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
                 // Padrão
                 if (advancedRecoil.has("pattern")) {
                     builder.recoilPattern = advancedRecoil.get("pattern").getAsString();
+                }
+                if (advancedRecoil.has("applyFactor")) {
+                    builder.recoilApplyFactor = getDoubleOrDefault(advancedRecoil, "applyFactor", 0.15);
                 }
             }
 

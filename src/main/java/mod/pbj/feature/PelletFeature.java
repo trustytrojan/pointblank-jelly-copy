@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import mod.pbj.util.Conditions;
 import mod.pbj.util.JsonUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import mod.pbj.script.Script;
@@ -30,6 +31,14 @@ public class PelletFeature extends ConditionalFeature {
 
         public double getPelletSpread() {
                 return pelletSpread;
+        }
+
+        @Override
+        public java.util.List<Component> getDescriptions() {
+                return java.util.List.of(
+                        Component.translatable("description.pointblank.pellets").append(" " + this.pelletCount),
+                        Component.translatable("description.pointblank.spread").append(" " + String.format("%.2f", this.pelletSpread))
+                );
         }
 
         public static Pair<Integer, Double> apply(ItemStack stack, Pair<Integer, Double> base) {

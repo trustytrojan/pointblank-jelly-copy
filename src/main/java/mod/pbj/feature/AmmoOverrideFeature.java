@@ -7,6 +7,7 @@ import mod.pbj.registry.ItemRegistry;
 import mod.pbj.script.Script;
 import mod.pbj.util.Conditions;
 import mod.pbj.util.JsonUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,6 +26,22 @@ public class AmmoOverrideFeature extends ConditionalFeature {
 	@Override
 	public @Nullable Script getScript() {
 		return null;
+	}
+
+	@Override
+	public Component getDescription() {
+		try {
+			Item item = getOverrideAmmo();
+			Component ammoName = Component.translatable(item.getDescriptionId());
+			Component prefix = Component.translatable("label.pointblank.ammo");
+			Component desc = prefix.copy().append(": ").append(ammoName);
+			if (overrideOnly) {
+				return desc.copy().append(" (override only)");
+			}
+			return desc;
+		} catch (Exception ex) {
+			return Component.translatable("label.pointblank.ammo");
+		}
 	}
 
 	public Item getOverrideAmmo() {
