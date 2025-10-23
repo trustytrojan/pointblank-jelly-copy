@@ -107,19 +107,20 @@ public class FireModeFeature extends ConditionalFeature {
 		}
 	}
 
-	public static float getDamage(ItemStack itemStack) {
-		Item var2 = itemStack.getItem();
-		if (var2 instanceof AmmoItem ammoItem) {
-			return ammoItem.getDamage();
-		} else if (!(itemStack.getItem() instanceof GunItem)) {
-			return 0.0F;
-		} else {
-			FireModeInstance fireModeInstance = GunItem.getFireModeInstance(itemStack);
-			if (fireModeInstance.hasFunction("getDamage"))
-				return (int)fireModeInstance.invokeFunction("getDamage", itemStack, fireModeInstance);
-			return fireModeInstance.getDamage();
-		}
-	}
+    public static float getDamage(ItemStack itemStack) {
+        Item var2 = itemStack.getItem();
+        if (var2 instanceof AmmoItem ammoItem) {
+            float base = ammoItem.getDamage();
+            return DamageOverrideFeature.apply(itemStack, base);
+        } else if (!(itemStack.getItem() instanceof GunItem)) {
+            return 0.0F;
+        } else {
+            FireModeInstance fireModeInstance = GunItem.getFireModeInstance(itemStack);
+            if (fireModeInstance.hasFunction("getDamage"))
+                return DamageOverrideFeature.apply(itemStack, (int)fireModeInstance.invokeFunction("getDamage", itemStack, fireModeInstance));
+            return DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
+        }
+    }
 
 	public static int getMaxShootingDistance(ItemStack itemStack) {
 		if (!(itemStack.getItem() instanceof GunItem)) {

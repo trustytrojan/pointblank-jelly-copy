@@ -49,6 +49,7 @@ public class FeatureTypeRegistry {
 	public static final Supplier<FeatureBuilder<?, ?>> BULLETMODIFIER = registerFeatureType(BulletModifierFeature.class, BulletModifierFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> DURABILITY = registerFeatureType(DurabilityFeature.class, DurabilityFeature.Builder::new);
 	public static final Supplier<FeatureBuilder<?, ?>> SLOT = registerFeatureType(SlotFeature.class, SlotFeature.Builder::new);
+	public static final Supplier<FeatureBuilder<?, ?>> ADVANCEDRECOILMODIFIER = registerFeatureType(AdvancedRecoilModifierFeature.class, AdvancedRecoilModifierFeature.Builder::new);
 	//TODO: Finish adding features
 
 	public static Map<Integer, Class<? extends Feature>> getFeatureTypes() {

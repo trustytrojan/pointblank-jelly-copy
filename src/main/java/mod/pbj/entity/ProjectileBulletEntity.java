@@ -59,6 +59,10 @@ public class ProjectileBulletEntity extends Projectile {
 
         public void setBulletGravity(float gravity) {
 			this.entityData.set(DATA_GRAVITY, gravity);
+			// Enhanced logging: track gravity assignments server-side
+			if (this.level() != null && !this.level().isClientSide && LOGGER.isDebugEnabled()) {
+				LOGGER.debug("[PBJ] Bullet gravity set: id={}, corrId={}, gravity={}", this.getId(), this.correlationId, gravity);
+			}
         }
 
         public float getBulletGravity() {
@@ -151,6 +155,22 @@ public class ProjectileBulletEntity extends Projectile {
 			this.setDeltaMovement(vec3.scale(f));
 			this.addDeltaMovement(new Vec3(0, -getBulletGravity(), 0));
 			this.setPos(d0, d1, d2);
+
+			// Enhanced per-tick logging (server-side only)
+			if (!this.level().isClientSide && LOGGER.isDebugEnabled()) {
+				Vec3 currVel = this.getDeltaMovement();
+				double currSpeed = currVel.length();
+				Vec3 currPos = this.position();
+				LOGGER.debug(
+						"[PBJ] Bullet tick: id={}, corrId={}, origin=({},{},{}), pos=({},{},{}), vel=({},{},{}), speed={}, gravity={}",
+						this.getId(),
+						this.correlationId,
+						this.initPos.x, this.initPos.y, this.initPos.z,
+						currPos.x, currPos.y, currPos.z,
+						currVel.x, currVel.y, currVel.z,
+						currSpeed,
+						this.getBulletGravity());
+			}
 		} else {
 			this.discard();
 		}
@@ -178,6 +198,17 @@ public class ProjectileBulletEntity extends Projectile {
 		this.headshotMultiplier = headshotMultiplier;
 		this.gunStack = gunStack;
 		this.correlationId = correlationId;
+
+		// Log origin and initial parameters on creation (server-side)
+		if (!world.isClientSide && LOGGER.isDebugEnabled()) {
+			LOGGER.debug(
+					"[PBJ] Bullet created: id={}, corrId={}, origin=({},{},{}), damage={}, baseSpeed={}",
+					this.getId(),
+					this.correlationId,
+					this.initPos.x, this.initPos.y, this.initPos.z,
+					this.damage,
+					this.speed);
+		}
 	}
 
 	public void setDamage(float damage) {

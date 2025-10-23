@@ -17,11 +17,11 @@
     "shakeRecoilSpeed": 2.0,
     "viewRecoilAmplitude": 8.0,
     "bulletData": {
-      "velocity": 3.5,
-      "inaccuracy": 20.0,
-      "gravity": 0.2,
-      "minSpeed": 0.0,
-      "drag": 0.95
+      "velocity": 0.0,
+      "speedOffset": 6.0,
+      "maxSpeedOffset": 0.0,
+      "inaccuracy": 0.0,
+      "gravity": 0.05
     },
     "drawAnimations": [
       { "name": "animation.model.draw",    "duration": 800 }

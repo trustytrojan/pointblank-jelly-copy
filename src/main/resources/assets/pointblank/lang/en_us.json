@@ -60,6 +60,9 @@
   "description.pointblank.changesAmmoCapacity": "Changes ammo capacity to",
   "description.pointblank.increasesAccuracy": "Increases accuracy by",
   "description.pointblank.reducesAccuracy": "Reduces accuracy by",
+  "description.pointblank.pellets": "Pellets:",
+  "description.pointblank.spread": "Spread:",
+  "description.pointblank.advrecoil.modifier": "Advanced recoil modifier",
 
   "entity.minecraft.villager.pointblank.arms_dealer": "Arms Dealer",
   "entity.minecraft.villager.arms_dealer": "Arms Dealer",
