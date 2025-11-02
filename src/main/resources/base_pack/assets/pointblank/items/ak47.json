@@ -9,6 +9,10 @@
     "fireModes": ["SINGLE", "AUTOMATIC"],
     "fireSound": "ak47",
     "animationType": "rifle",
+    "gunRecoilInitialAmplitude": 0.9,
+    "shakeRecoilAmplitude": 0.4,
+    "shakeRecoilSpeed": 0.4,
+    "viewRecoilAmplitude": 0.7,
     "compatibleAttachments": [
         "cantedrail",
         "gp25",
@@ -23,8 +27,8 @@
     "advancedRecoil": {
         "enabled": true,
         "vertical": {
-            "amplitude": 1.3,
-            "recovery": 0.40,
+            "amplitude": 1.6,
+            "recovery": 0.20,
             "smoothness": 0.15
         },
         "horizontal": {
@@ -33,6 +37,7 @@
             "smoothness": 0.15,
             "randomness": 0.2
         },
+        "applyFactor": 0.5,
         "pattern": "pull_right"
     },
     "phasedReloads": [

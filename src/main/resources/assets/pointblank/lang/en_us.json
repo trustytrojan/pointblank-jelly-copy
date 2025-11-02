@@ -7,6 +7,9 @@
   "key.pointblack.inspect": "Inspect Gun",
   "key.pointblack.attachments": "Attachment Mode",
   "key.pointblack.scope_switch": "Switch Scope",
+  "key.pointblack.tactical_equipment": "Open Tactical Equipment",
+
+  "screen.pointblank.tactical_equipment": "Tactical Equipment",
 
   "label.pointblank.ammo": "Ammo",
   "label.pointblank.craft": "Craft",

@@ -15,11 +15,13 @@ import mod.pbj.client.controller.*;
 import mod.pbj.client.gui.AttachmentManagerScreen;
 import mod.pbj.client.gui.CraftingScreen;
 import mod.pbj.client.gui.GunItemOverlay;
+import mod.pbj.client.gui.TacticalEquipmentScreen;
 import mod.pbj.client.particle.EffectParticles;
 import mod.pbj.client.render.BaseModelBlockRenderer;
 import mod.pbj.client.render.CrosshairRenderer;
 import mod.pbj.client.render.DefaultProjectileRenderer;
 import mod.pbj.client.render.RenderUtil;
+import mod.pbj.client.render.layer.TacticalEquipmentArmorLayer;
 import mod.pbj.compat.playeranimator.PlayerAnimatorCompat;
 import mod.pbj.compat.vivecraft.VivecraftCompat;
 import mod.pbj.entity.EntityBuilder;
@@ -30,6 +32,7 @@ import mod.pbj.feature.FeatureProvider;
 import mod.pbj.item.*;
 import mod.pbj.network.AimingChangeRequestPacket;
 import mod.pbj.network.Network;
+import mod.pbj.network.ServerBoundOpenScreenPacket;
 import mod.pbj.registry.*;
 import mod.pbj.util.ClientUtil;
 import mod.pbj.util.HitScan;
@@ -49,6 +52,7 @@ import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
@@ -113,6 +117,8 @@ public class ClientEventHandler {
 		Lazy.of(() -> new KeyMapping("key.pointblack.attachments", Type.KEYSYM, 89, "key.categories.pointblank"));
 	public static final Lazy<KeyMapping> SCOPE_SWITCH_KEY =
 		Lazy.of(() -> new KeyMapping("key.pointblack.scope_switch", Type.KEYSYM, 86, "key.categories.pointblank"));
+	public static final Lazy<KeyMapping> TACTICAL_EQUIPMENT_KEY =
+		Lazy.of(() -> new KeyMapping("key.pointblack.tactical_equipment", Type.KEYSYM, 88, "key.categories.pointblank"));
 	private static final ReentrantLock mainLoopLock = new ReentrantLock();
 	private static ClientEventHandler INSTANCE = null;
 	private final InertiaController scopeInertiaController = new InertiaController(0.06, 0.2, 0.1);
@@ -322,6 +328,13 @@ public class ClientEventHandler {
 				while (ATTACHMENT_KEY.get().consumeClick()) {
 					if (heldItem != null && heldItem.getItem() instanceof AttachmentHost) {
 						Attachments.tryAttachmentMode(player, heldItem);
+					}
+				}
+
+				while (TACTICAL_EQUIPMENT_KEY.get().consumeClick()) {
+					if (mc.screen == null) {
+						Network.networkChannel.sendToServer(
+							new ServerBoundOpenScreenPacket(ServerBoundOpenScreenPacket.ScreenType.TACTICAL_EQUIPMENT));
 					}
 				}
 
@@ -1309,6 +1322,7 @@ public class ClientEventHandler {
 			event.register(ClientEventHandler.INSPECT_KEY.get());
 			event.register(ClientEventHandler.ATTACHMENT_KEY.get());
 			event.register(ClientEventHandler.SCOPE_SWITCH_KEY.get());
+			event.register(ClientEventHandler.TACTICAL_EQUIPMENT_KEY.get());
 		}
 
 		@SubscribeEvent
@@ -1333,6 +1347,19 @@ public class ClientEventHandler {
 		}
 
 		@SubscribeEvent
+		public static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
+			PlayerRenderer defaultRenderer = event.getSkin("default");
+			if (defaultRenderer != null) {
+				defaultRenderer.addLayer(new TacticalEquipmentArmorLayer(defaultRenderer, event, false));
+			}
+
+			PlayerRenderer slimRenderer = event.getSkin("slim");
+			if (slimRenderer != null) {
+				slimRenderer.addLayer(new TacticalEquipmentArmorLayer(slimRenderer, event, true));
+			}
+		}
+
+		@SubscribeEvent
 		public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
 			event.registerSpriteSet(
 				ParticleRegistry.IMPACT_PARTICLE.get(), EffectParticles.EffectParticleProvider::new);
@@ -1342,6 +1369,7 @@ public class ClientEventHandler {
 		public static void setupClient(FMLClientSetupEvent evt) {
 			MenuScreens.register(MenuRegistry.ATTACHMENTS.get(), AttachmentManagerScreen::new);
 			MenuScreens.register(MenuRegistry.CRAFTING.get(), CraftingScreen::new);
+			MenuScreens.register(MenuRegistry.TACTICAL_EQUIPMENT.get(), TacticalEquipmentScreen::new);
 			PlayerAnimatorCompat.getInstance().registerAnimationTypes();
 			ThirdPersonAnimationRegistry.init();
 			// for (ExtensionRegistry.Extension extension : PointBlankJelly.instance.extensionRegistry.getExtensions())

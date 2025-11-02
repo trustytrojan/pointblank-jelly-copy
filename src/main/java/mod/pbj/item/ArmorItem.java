@@ -17,6 +17,7 @@ import mod.pbj.crafting.Craftable;
 import mod.pbj.feature.*;
 import mod.pbj.registry.ItemRegistry;
 import mod.pbj.script.Script;
+import mod.pbj.tactical.TacticalSlotItem;
 import mod.pbj.util.JsonUtil;
 import net.minecraft.Util;
 import net.minecraft.client.model.HumanoidModel;
@@ -56,7 +57,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class ArmorItem extends net.minecraft.world.item.ArmorItem
-	implements Equipable, Nameable, ScriptHolder, Craftable, AttachmentHost, GeoItem {
+	implements Equipable, Nameable, ScriptHolder, Craftable, AttachmentHost, GeoItem, TacticalSlotItem {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final String name;
 	public ResourceLocation modelResourceLocation;
@@ -66,6 +67,8 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 	private final Map<Class<? extends Feature>, Feature> features;
 	private final List<Supplier<AttachmentItem>> defaultAttachments;
 	private final Script script;
+	private final Set<String> tacticalSlotIds;
+	private final Set<String> tacticalSlotTags;
 	private static final EnumMap<net.minecraft.world.item.ArmorItem.Type, UUID> ARMOR_MODIFIER_UUID_PER_TYPE =
 		Util.make(new EnumMap<>(net.minecraft.world.item.ArmorItem.Type.class), (p_266744_) -> {
 			p_266744_.put(
@@ -139,6 +142,9 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		this.defaultModifiers = attrbuilder.build();
 
 		SingletonGeoAnimatable.registerSyncedAnimatable(this);
+
+		this.tacticalSlotIds = Collections.unmodifiableSet(new LinkedHashSet<>(builder.tacticalSlotIds));
+		this.tacticalSlotTags = Collections.unmodifiableSet(new LinkedHashSet<>(builder.tacticalSlotTags));
 	}
 
 
@@ -375,11 +381,38 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		return this.equipSound;
 	}
 
+	public Set<String> getTacticalSlotIds() {
+		return this.tacticalSlotIds;
+	}
+
+	public Set<String> getTacticalSlotTags() {
+		return this.tacticalSlotTags;
+	}
+
+	public boolean canEquipInTacticalSlot(String slotId) {
+		return this.tacticalSlotIds.contains(slotId);
+	}
+
 	public ItemStack getDefaultInstance() {
 		ItemStack stack = super.getDefaultInstance();
 		for (Supplier<AttachmentItem> attachmentSupplier : this.defaultAttachments)
 			Attachments.addAttachment(stack, attachmentSupplier.get().getDefaultInstance(), true);
 		return stack;
+	}
+
+	@Override
+	public EquipmentSlot getBaseEquipmentSlot(ItemStack stack) {
+		return this.getEquipmentSlot();
+	}
+
+	@Override
+	public Set<String> getTacticalSlotIds(ItemStack stack) {
+		return this.tacticalSlotIds;
+	}
+
+	@Override
+	public Set<String> getTacticalSlotTags(ItemStack stack) {
+		return this.tacticalSlotTags;
 	}
 
 	public static class Builder extends ItemBuilder<Builder> {
@@ -397,6 +430,8 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 		private final List<FeatureBuilder<?, ?>> featureBuilders;
 		private final List<Supplier<AttachmentItem>> defaultAttachments;
 		private final List<GlowAnimationController.Builder> glowEffectBuilders = new ArrayList<>();
+		private final Set<String> tacticalSlotIds;
+		private final Set<String> tacticalSlotTags;
 		private Script script;
 
 		public Builder withName(String name) {
@@ -416,6 +451,26 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 
 		public Builder withEquipSound(SoundEvent soundEvent) {
 			this.armor = armor;
+			return this;
+		}
+
+		public Builder withTacticalSlot(String slotId) {
+			if (slotId != null) {
+				String trimmed = slotId.trim();
+				if (!trimmed.isEmpty()) {
+					this.tacticalSlotIds.add(trimmed);
+				}
+			}
+			return this;
+		}
+
+		public Builder withTacticalSlotTag(String tag) {
+			if (tag != null) {
+				String trimmed = tag.trim();
+				if (!trimmed.isEmpty()) {
+					this.tacticalSlotTags.add(trimmed);
+				}
+			}
 			return this;
 		}
 
@@ -501,6 +556,8 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 			this.featureBuilders = new ArrayList<>();
 			this.defaultAttachments = new ArrayList<>();
 			this.repairItems = new ArrayList<>();
+			this.tacticalSlotIds = new LinkedHashSet<>();
+			this.tacticalSlotTags = new LinkedHashSet<>();
 		}
 
 		public Builder withJsonObject(JsonObject obj) {
@@ -560,6 +617,19 @@ public class ArmorItem extends net.minecraft.world.item.ArmorItem
 					}
 				} else {
 					this.withGlow(firePhases, Collections.singletonList(partName), textureName);
+				}
+			}
+			JsonObject tacticalObj = obj.has("tacticalEquipment") ? obj.getAsJsonObject("tacticalEquipment") : null;
+			if (tacticalObj != null) {
+				String singleSlot = JsonUtil.getJsonString(tacticalObj, "slot", null);
+				if (singleSlot != null && !singleSlot.isBlank()) {
+					this.withTacticalSlot(singleSlot);
+				}
+				for (String slotId : JsonUtil.getStrings(tacticalObj, "slots")) {
+					this.withTacticalSlot(slotId);
+				}
+				for (String tag : JsonUtil.getStrings(tacticalObj, "tags")) {
+					this.withTacticalSlotTag(tag);
 				}
 			}
 			List<String> compatibleAttachmentGroups = JsonUtil.getStrings(obj, "compatibleAttachmentGroups");
