@@ -7,37 +7,45 @@ import java.util.Optional;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.InventoryMenu;
 
-/**
- * Central registry for tactical slot definitions. Initially seeded with four vanilla-like
- * slots (head/chest/legs/feet), but additional slots can be registered at runtime.
- */
+/** Registry for tactical slot definitions. */
 public final class TacticalSlots {
 	private static final List<TacticalSlotDefinition> DEFINITIONS = new ArrayList<>();
 
 	static {
 		register(
-			TacticalSlotDefinition.builder("head")
+			TacticalSlotDefinition.builder("helmet")
 				.baseSlot(EquipmentSlot.HEAD)
 				.background(InventoryMenu.EMPTY_ARMOR_SLOT_HELMET)
-				.allowUntaggedItems(true)
+				.allowUntaggedItems(false)
+				.uiPosition(128, 12)
 				.build());
 		register(
-			TacticalSlotDefinition.builder("chest")
+			TacticalSlotDefinition.builder("vest")
 				.baseSlot(EquipmentSlot.CHEST)
 				.background(InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE)
-				.allowUntaggedItems(true)
+				.allowUntaggedItems(false)
+				.uiPosition(82, 72)
 				.build());
 		register(
-			TacticalSlotDefinition.builder("legs")
-				.baseSlot(EquipmentSlot.LEGS)
+			TacticalSlotDefinition.builder("rig")
+				.baseSlot(EquipmentSlot.CHEST)
+				.background(InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE)
+				.allowUntaggedItems(false)
+				.uiPosition(190, 72)
+				.build());
+		register(
+			TacticalSlotDefinition.builder("gloves")
+				.baseSlot(EquipmentSlot.CHEST)
 				.background(InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS)
-				.allowUntaggedItems(true)
+				.allowUntaggedItems(false)
+				.uiPosition(104, 140)
 				.build());
 		register(
-			TacticalSlotDefinition.builder("feet")
+			TacticalSlotDefinition.builder("boots")
 				.baseSlot(EquipmentSlot.FEET)
 				.background(InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS)
-				.allowUntaggedItems(true)
+				.allowUntaggedItems(false)
+				.uiPosition(168, 140)
 				.build());
 	}
 

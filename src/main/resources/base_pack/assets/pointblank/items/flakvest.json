@@ -5,6 +5,10 @@
   "durability": 256,
   "toughness": 2,
   "defense": 8,
+  "tacticalEquipment": {
+    "slot": "rig",
+    "tags": ["rig", "#pointblank:tactical/rigs"]
+  },
   "features": [
     {
       "type": "Attribute",

@@ -1,5 +1,6 @@
 package mod.pbj.inventory;
 
+import java.util.Collections;
 import java.util.List;
 import mod.pbj.registry.MenuRegistry;
 import mod.pbj.tactical.TacticalEquipmentHandler;
@@ -26,25 +27,26 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 		this.slotDefinitions = TacticalSlots.definitions();
 		this.equipmentHandler = handler != null ? handler : new TacticalEquipmentHandler(playerInventory.player);
 
-		int slotX = 8;
-		int slotY = 8;
 		for (int i = 0; i < this.slotDefinitions.size(); ++i) {
+			TacticalSlotDefinition definition = this.slotDefinitions.get(i);
 			this.addSlot(
-				new TacticalEquipmentSlot(this.equipmentHandler, i, slotX, slotY + i * 18, this.slotDefinitions.get(i)));
+				new TacticalEquipmentSlot(this.equipmentHandler, i, definition.uiX(), definition.uiY(), definition));
 		}
 
 		// Player inventory (3 rows of 9 slots)
-		int inventoryStartY = 12 + this.slotDefinitions.size() * 18;
+		int inventoryStartX = 43;
+		int inventoryStartY = 170;
 		for (int row = 0; row < 3; ++row) {
 			for (int col = 0; col < 9; ++col) {
-				this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, inventoryStartY + row * 18));
+				this.addSlot(
+					new Slot(playerInventory, col + row * 9 + 9, inventoryStartX + col * 18, inventoryStartY + row * 18));
 			}
 		}
 
 		// Hotbar
 		int hotbarY = inventoryStartY + 58;
 		for (int hotbarSlot = 0; hotbarSlot < 9; ++hotbarSlot) {
-			this.addSlot(new Slot(playerInventory, hotbarSlot, 8 + hotbarSlot * 18, hotbarY));
+			this.addSlot(new Slot(playerInventory, hotbarSlot, inventoryStartX + hotbarSlot * 18, hotbarY));
 		}
 	}
 
@@ -82,5 +84,9 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 
 	public TacticalEquipmentHandler getEquipmentHandler() {
 		return this.equipmentHandler;
+	}
+
+	public List<TacticalSlotDefinition> getSlotDefinitions() {
+		return Collections.unmodifiableList(this.slotDefinitions);
 	}
 }
