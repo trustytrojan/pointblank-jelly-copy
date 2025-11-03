@@ -33,18 +33,23 @@ import mod.pbj.item.*;
 import mod.pbj.network.AimingChangeRequestPacket;
 import mod.pbj.network.Network;
 import mod.pbj.network.ServerBoundOpenScreenPacket;
+import mod.pbj.network.ServerBoundOpenScreenPacket.ScreenType;
 import mod.pbj.registry.*;
 import mod.pbj.util.ClientUtil;
 import mod.pbj.util.HitScan;
 import mod.pbj.util.MiscUtil;
 import mod.pbj.util.UpDownCounter;
+import mod.pbj.mixin.AbstractContainerScreenAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import net.minecraft.client.model.EntityModel;
@@ -1268,6 +1273,25 @@ public class ClientEventHandler {
 				elements.add(Either.left(c));
 			}
 		}
+	}
+
+	@SubscribeEvent
+	public void onInventoryScreenInit(ScreenEvent.Init.Post event) {
+		if (!(event.getScreen() instanceof InventoryScreen screen)) {
+			return;
+		}
+
+		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor)screen;
+		int left = accessor.pointblank$getLeftPos();
+		int top = accessor.pointblank$getTopPos();
+		Button openTacticalButton =
+			Button.builder(Component.literal("T"), button -> {
+				Network.networkChannel.sendToServer(new ServerBoundOpenScreenPacket(ScreenType.TACTICAL_EQUIPMENT));
+			})
+				.bounds(left - 22, top + 8, 20, 20)
+				.tooltip(Tooltip.create(Component.translatable("screen.pointblank.tactical_equipment.open")))
+				.build();
+		event.addListener(openTacticalButton);
 	}
 
 	private float getCrosshairExpansionRatio(Player player, GunClientState gunClientState) {

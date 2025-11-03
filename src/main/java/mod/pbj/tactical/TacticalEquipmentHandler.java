@@ -1,6 +1,10 @@
 package mod.pbj.tactical;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -9,73 +13,155 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.ItemStackHandler;
 
 public class TacticalEquipmentHandler extends ItemStackHandler {
-	private final Player owner;
-	private final ItemStack[] cachedStacks;
-	private boolean suppressUpdates;
+    private static final Set<TacticalEquipmentHandler> ACTIVE_HANDLERS =
+        Collections.newSetFromMap(new WeakHashMap<>());
 
-	public TacticalEquipmentHandler(Player owner) {
-		super(TacticalSlots.getSlotCount());
-		this.owner = owner;
-		this.cachedStacks = new ItemStack[this.getSlots()];
-		Arrays.fill(this.cachedStacks, ItemStack.EMPTY);
-	}
+    private final Player owner;
+    private ItemStack[] cachedStacks;
+    private boolean suppressUpdates;
 
-	public Player getOwner() {
-		return this.owner;
-	}
+    public TacticalEquipmentHandler(Player owner) {
+        super(TacticalSlots.getSlotCount());
+        this.owner = owner;
+        this.cachedStacks = new ItemStack[this.getSlots()];
+        Arrays.fill(this.cachedStacks, ItemStack.EMPTY);
+        synchronized (ACTIVE_HANDLERS) {
+            ACTIVE_HANDLERS.add(this);
+        }
+    }
 
-	public EquipmentSlot getEquipmentSlot(int index) {
-		return TacticalEquipmentHelper.toEquipmentSlot(index);
-	}
+    public static void refreshAllHandlers() {
+        synchronized (ACTIVE_HANDLERS) {
+            for (TacticalEquipmentHandler handler : ACTIVE_HANDLERS) {
+                if (handler != null) {
+                    handler.ensureCapacity();
+                }
+            }
+        }
+    }
 
-	@Override
-	public boolean isItemValid(int slot, ItemStack stack) {
-		return TacticalEquipmentHelper.isValidForSlot(stack, slot);
-	}
+    private void ensureCapacity() {
+        int desired = TacticalSlots.getSlotCount();
+        if (desired == this.stacks.size()) {
+            return;
+        }
 
-	@Override
-	public int getSlotLimit(int slot) {
-		return 1;
-	}
+        NonNullList<ItemStack> newStacks = NonNullList.withSize(desired, ItemStack.EMPTY);
+        ItemStack[] newCache = new ItemStack[desired];
+        Arrays.fill(newCache, ItemStack.EMPTY);
 
-	@Override
-	protected void onContentsChanged(int slot) {
-		if (this.suppressUpdates) {
-			return;
-		}
+        int copyCount = Math.min(this.stacks.size(), desired);
+        for (int i = 0; i < copyCount; ++i) {
+            ItemStack existing = this.stacks.get(i);
+            newStacks.set(i, existing);
+            if (i < this.cachedStacks.length) {
+                newCache[i] = this.cachedStacks[i];
+            }
+        }
 
-		ItemStack previous = this.cachedStacks[slot];
-		ItemStack current = this.getStackInSlot(slot);
-		if (!ItemStack.isSameItemSameTags(previous, current)) {
-			TacticalEquipmentHelper.handleEquipmentChange(this.owner, slot, previous.copy(), current.copy());
-			this.cachedStacks[slot] = current.copy();
-		}
+        this.stacks = newStacks;
+        this.cachedStacks = newCache;
+    }
 
-		if (this.owner instanceof ServerPlayer serverPlayer && !this.owner.level().isClientSide) {
-			TacticalEquipmentHelper.sync(serverPlayer, this);
-		}
-	}
+    private void ensureSlot(int slot) {
+        this.ensureCapacity();
+        if (slot < 0 || slot >= this.stacks.size()) {
+            throw new IndexOutOfBoundsException("Slot " + slot + " not in valid range - [0," + this.stacks.size() + ")");
+        }
+    }
 
-	@Override
-	public CompoundTag serializeNBT() {
-		return super.serializeNBT();
-	}
+    public Player getOwner() {
+        return this.owner;
+    }
 
-	@Override
-	public void deserializeNBT(CompoundTag nbt) {
-		ItemStack[] previousStacks = new ItemStack[this.getSlots()];
-		for (int i = 0; i < this.getSlots(); ++i) {
-			previousStacks[i] = this.getStackInSlot(i).copy();
-		}
+    public EquipmentSlot getEquipmentSlot(int index) {
+        return TacticalEquipmentHelper.toEquipmentSlot(index);
+    }
 
-		this.suppressUpdates = true;
-		super.deserializeNBT(nbt);
-		this.suppressUpdates = false;
+    @Override
+    public int getSlots() {
+        this.ensureCapacity();
+        return super.getSlots();
+    }
 
-		for (int i = 0; i < this.getSlots(); ++i) {
-			ItemStack current = this.getStackInSlot(i).copy();
-			TacticalEquipmentHelper.handleEquipmentChange(this.owner, i, previousStacks[i], current);
-			this.cachedStacks[i] = current.copy();
-		}
-	}
+    @Override
+    public ItemStack getStackInSlot(int slot) {
+        this.ensureSlot(slot);
+        return super.getStackInSlot(slot);
+    }
+
+    @Override
+    public void setStackInSlot(int slot, ItemStack stack) {
+        this.ensureSlot(slot);
+        super.setStackInSlot(slot, stack);
+    }
+
+    @Override
+    public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+        this.ensureSlot(slot);
+        return super.insertItem(slot, stack, simulate);
+    }
+
+    @Override
+    public ItemStack extractItem(int slot, int amount, boolean simulate) {
+        this.ensureSlot(slot);
+        return super.extractItem(slot, amount, simulate);
+    }
+
+    @Override
+    public boolean isItemValid(int slot, ItemStack stack) {
+        this.ensureSlot(slot);
+        return TacticalEquipmentHelper.isValidForSlot(stack, slot);
+    }
+
+    @Override
+    public int getSlotLimit(int slot) {
+        this.ensureSlot(slot);
+        return 1;
+    }
+
+    @Override
+    protected void onContentsChanged(int slot) {
+        if (this.suppressUpdates) {
+            return;
+        }
+
+        this.ensureSlot(slot);
+        ItemStack previous = this.cachedStacks[slot];
+        ItemStack current = this.getStackInSlot(slot);
+        if (!ItemStack.isSameItemSameTags(previous, current)) {
+            TacticalEquipmentHelper.handleEquipmentChange(this.owner, slot, previous.copy(), current.copy());
+            this.cachedStacks[slot] = current.copy();
+        }
+
+        if (this.owner instanceof ServerPlayer serverPlayer && !this.owner.level().isClientSide) {
+            TacticalEquipmentHelper.sync(serverPlayer, this);
+        }
+    }
+
+    @Override
+    public CompoundTag serializeNBT() {
+        this.ensureCapacity();
+        return super.serializeNBT();
+    }
+
+    @Override
+    public void deserializeNBT(CompoundTag nbt) {
+        this.ensureCapacity();
+        ItemStack[] previousStacks = new ItemStack[this.getSlots()];
+        for (int i = 0; i < this.getSlots(); ++i) {
+            previousStacks[i] = this.getStackInSlot(i).copy();
+        }
+
+        this.suppressUpdates = true;
+        super.deserializeNBT(nbt);
+        this.suppressUpdates = false;
+
+        this.ensureCapacity();
+        for (int i = 0; i < this.getSlots(); ++i) {
+            ItemStack current = this.getStackInSlot(i).copy();
+            TacticalEquipmentHelper.handleEquipmentChange(this.owner, i, previousStacks[i], current);
+            this.cachedStacks[i] = current.copy();
+        }
+    }
 }

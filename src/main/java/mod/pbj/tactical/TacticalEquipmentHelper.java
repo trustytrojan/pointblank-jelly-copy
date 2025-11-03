@@ -1,5 +1,9 @@
 package mod.pbj.tactical;
 
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import mod.pbj.network.ClientBoundTacticalEquipmentSyncPacket;
 import mod.pbj.network.Network;
 import mod.pbj.registry.CapabilityRegistry;
@@ -7,6 +11,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
@@ -46,10 +52,11 @@ public final class TacticalEquipmentHelper {
 		EquipmentSlot equipmentSlot = definition.baseSlot();
 		if (!player.level().isClientSide) {
 			if (!previous.isEmpty()) {
-				player.getAttributes().removeAttributeModifiers(previous.getAttributeModifiers(equipmentSlot));
+				player.getAttributes().removeAttributeModifiers(createTacticalModifiers(previous, equipmentSlot, slotIndex));
 			}
 			if (!current.isEmpty()) {
-				player.getAttributes().addTransientAttributeModifiers(current.getAttributeModifiers(equipmentSlot));
+				player.getAttributes().addTransientAttributeModifiers(
+					createTacticalModifiers(current, equipmentSlot, slotIndex));
 			}
 			MinecraftForge.EVENT_BUS.post(
 				new LivingEquipmentChangeEvent(player, equipmentSlot, previous.copy(), current.copy()));
@@ -86,5 +93,22 @@ public final class TacticalEquipmentHelper {
 		}
 
 		return player.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT).resolve().orElse(null);
+	}
+
+	private static Multimap<Attribute, AttributeModifier> createTacticalModifiers(
+		ItemStack stack, EquipmentSlot equipmentSlot, int tacticalSlotIndex) {
+		Multimap<Attribute, AttributeModifier> original = stack.getAttributeModifiers(equipmentSlot);
+		ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
+		for (var entry : original.entries()) {
+			Attribute attribute = entry.getKey();
+			AttributeModifier modifier = entry.getValue();
+			UUID adjustedId = UUID.nameUUIDFromBytes(
+				(modifier.getId().toString() + ":tactical:" + equipmentSlot.getName() + ":" + tacticalSlotIndex)
+					.getBytes(StandardCharsets.UTF_8));
+			builder.put(
+				attribute,
+				new AttributeModifier(adjustedId, modifier.getName() + "_tactical", modifier.getAmount(), modifier.getOperation()));
+		}
+		return builder.build();
 	}
 }

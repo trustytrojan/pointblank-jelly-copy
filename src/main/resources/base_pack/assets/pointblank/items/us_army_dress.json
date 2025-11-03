@@ -5,6 +5,10 @@
   "durability": 200,
   "toughness": 1.5,
   "defense": 3,
+  "tacticalEquipment": {
+    "slot": "rig",
+    "tags": ["rig", "#pointblank:tactical/rigs"]
+  },
   "compatibleAttachments": [
     "us_chest_pouches"
   ],

@@ -1,0 +1,5 @@
+{
+  "base_slot": "head",
+  "background": "minecraft:item/empty_armor_slot_helmet",
+  "order": 0
+}

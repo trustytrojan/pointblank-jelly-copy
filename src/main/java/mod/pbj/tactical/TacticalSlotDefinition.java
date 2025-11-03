@@ -23,8 +23,6 @@ public final class TacticalSlotDefinition {
 	private final Set<String> acceptedSlotIds;
 	private final Set<String> acceptedItemTags;
 	private final boolean allowUntaggedItems;
-	private final int uiX;
-	private final int uiY;
 
 	private TacticalSlotDefinition(
 		String id,
@@ -32,17 +30,13 @@ public final class TacticalSlotDefinition {
 		ResourceLocation backgroundIcon,
 		Set<String> acceptedSlotIds,
 		Set<String> acceptedItemTags,
-		boolean allowUntaggedItems,
-		int uiX,
-		int uiY) {
+		boolean allowUntaggedItems) {
 		this.id = id;
 		this.baseSlot = baseSlot;
 		this.backgroundIcon = backgroundIcon;
 		this.acceptedSlotIds = Collections.unmodifiableSet(acceptedSlotIds);
 		this.acceptedItemTags = Collections.unmodifiableSet(acceptedItemTags);
 		this.allowUntaggedItems = allowUntaggedItems;
-		this.uiX = uiX;
-		this.uiY = uiY;
 	}
 
 	public String id() {
@@ -67,14 +61,6 @@ public final class TacticalSlotDefinition {
 
 	public boolean allowUntaggedItems() {
 		return this.allowUntaggedItems;
-	}
-
-	public int uiX() {
-		return this.uiX;
-	}
-
-	public int uiY() {
-		return this.uiY;
 	}
 
 	/**
@@ -132,9 +118,6 @@ public final class TacticalSlotDefinition {
 		private final Set<String> acceptedSlotIds = new LinkedHashSet<>();
 		private final Set<String> acceptedItemTags = new LinkedHashSet<>();
 		private boolean allowUntaggedItems;
-		private int uiX;
-		private int uiY;
-		private boolean hasPosition;
 
 		private Builder(String id) {
 			this.id = Objects.requireNonNull(id, "id");
@@ -166,13 +149,6 @@ public final class TacticalSlotDefinition {
 			return this;
 		}
 
-		public Builder uiPosition(int x, int y) {
-			this.uiX = x;
-			this.uiY = y;
-			this.hasPosition = true;
-			return this;
-		}
-
 		public TacticalSlotDefinition build() {
 			if (this.baseSlot == null) {
 				throw new IllegalStateException("Tactical slot '" + this.id + "' is missing a base equipment slot.");
@@ -180,18 +156,13 @@ public final class TacticalSlotDefinition {
 			if (this.backgroundIcon == null) {
 				throw new IllegalStateException("Tactical slot '" + this.id + "' is missing a background icon.");
 			}
-			if (!this.hasPosition) {
-				throw new IllegalStateException("Tactical slot '" + this.id + "' is missing UI coordinates.");
-			}
 			return new TacticalSlotDefinition(
 				this.id,
 				this.baseSlot,
 				this.backgroundIcon,
 				new LinkedHashSet<>(this.acceptedSlotIds),
 				new LinkedHashSet<>(this.acceptedItemTags),
-				this.allowUntaggedItems,
-				this.uiX,
-				this.uiY);
+				this.allowUntaggedItems);
 		}
 	}
 }
