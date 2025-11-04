@@ -10,7 +10,6 @@ import net.minecraftforge.items.SlotItemHandler;
 
 public class TacticalEquipmentSlot extends SlotItemHandler {
 	private final TacticalSlotDefinition definition;
-
 	public TacticalEquipmentSlot(IItemHandler handler, int index, int x, int y, TacticalSlotDefinition definition) {
 		super(handler, index, x, y);
 		this.definition = definition;

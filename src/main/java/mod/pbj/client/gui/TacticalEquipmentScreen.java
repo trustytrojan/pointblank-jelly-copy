@@ -22,8 +22,12 @@ import net.minecraft.world.inventory.Slot;
 public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEquipmentContainerMenu> {
 	private static final ResourceLocation INVENTORY_TEXTURE =
 		new ResourceLocation("minecraft", "textures/gui/container/inventory.png");
+	private static final ResourceLocation SIDEBAR_TEXTURE =
+		new ResourceLocation("pointblank", "textures/gui/sidebart.png");
+	private static final ResourceLocation SLOT_TEXTURE =
+		new ResourceLocation("pointblank", "textures/gui/tac_slotpng.png");
 	private static final int SIDEBAR_WIDTH = TacticalEquipmentContainerMenu.SIDEBAR_WIDTH;
-	private static final int SIDEBAR_PADDING = 6;
+	private static final int SIDEBAR_PADDING = 7;
 	private static final int SIDEBAR_TOP = 26;
 	private static final int SLOT_SIZE = 18;
 	private static final int SLOT_SPACING = 20;
@@ -68,10 +72,17 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 		int sidebarLeft = this.leftPos;
 		int sidebarTop = this.topPos;
 		int sidebarRight = sidebarLeft + SIDEBAR_WIDTH;
-		int sidebarBottom = sidebarTop + this.imageHeight;
 
-		guiGraphics.fill(sidebarLeft, sidebarTop, sidebarRight, sidebarBottom, 0xF0151515);
-		guiGraphics.fill(sidebarRight - 1, sidebarTop + 4, sidebarRight + 1, sidebarBottom - 4, 0xFF2A2A2A);
+		guiGraphics.blit(
+			SIDEBAR_TEXTURE,
+			sidebarLeft,
+			sidebarTop,
+			0,
+			0,
+			SIDEBAR_WIDTH,
+			this.imageHeight,
+			SIDEBAR_WIDTH,
+			this.imageHeight);
 
 		guiGraphics.blit(
 			INVENTORY_TEXTURE,
@@ -91,27 +102,43 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 		int sidebarTop = this.topPos + SIDEBAR_TOP;
 
 		for (int i = 0; i < VISIBLE_SLOT_COUNT; ++i) {
-			if (this.visibleSlotIndices[i] == -1) {
+			int slotIndex = this.visibleSlotIndices[i];
+			if (slotIndex == -1) {
 				continue;
 			}
 			int slotX = sidebarLeft;
 			int slotY = sidebarTop + i * SLOT_SPACING;
-			guiGraphics.fill(slotX - 2, slotY - 2, slotX + SLOT_SIZE + 2, slotY + SLOT_SIZE + 2, 0xFF3C3C3C);
-			guiGraphics.fill(slotX - 1, slotY - 1, slotX + SLOT_SIZE + 1, slotY + SLOT_SIZE + 1, 0xFF1A1A1A);
+			guiGraphics.blit(
+				SLOT_TEXTURE,
+				slotX - 1,
+				slotY - 1,
+				0,
+				0,
+				SLOT_SIZE,
+				SLOT_SIZE,
+				SLOT_SIZE,
+				SLOT_SIZE);
 		}
 
 		if (this.maxScroll > 0) {
-			int trackWidth = 4;
-			int trackX = this.leftPos + SIDEBAR_WIDTH - 8;
-			int trackY = sidebarTop;
-			int trackHeight = VISIBLE_SLOT_COUNT * SLOT_SPACING - (SLOT_SPACING - SLOT_SIZE);
-			guiGraphics.fill(trackX, trackY, trackX + trackWidth, trackY + trackHeight, 0xFF262626);
-
-			int thumbHeight = Math.max(12, (int)(trackHeight * (VISIBLE_SLOT_COUNT / (float)this.tacticalSlots.size())));
-			int thumbMaxTravel = trackHeight - thumbHeight;
-			int thumbY = trackY + (int)(thumbMaxTravel * (this.scrollOffset / (float)this.maxScroll));
-			guiGraphics.fill(trackX + 1, thumbY, trackX + trackWidth - 1, thumbY + thumbHeight, 0xFF585858);
+			this.renderScrollBar(guiGraphics, sidebarTop);
 		}
+	}
+
+	private void renderScrollBar(GuiGraphics guiGraphics, int sidebarTop) {
+		int trackWidth = 4;
+		int trackX = this.leftPos + SIDEBAR_WIDTH - 8;
+		int trackHeight = VISIBLE_SLOT_COUNT * SLOT_SPACING - (SLOT_SPACING - SLOT_SIZE);
+
+		guiGraphics.fill(trackX - 1, sidebarTop - 1, trackX + trackWidth + 1, sidebarTop + trackHeight + 1, 0xFFB4B4B4);
+		guiGraphics.fill(trackX, sidebarTop, trackX + trackWidth, sidebarTop + trackHeight, 0xFFE3E3E3);
+
+		int thumbHeight = Math.max(12, (int)(trackHeight * (VISIBLE_SLOT_COUNT / (float)this.tacticalSlots.size())));
+		int thumbMaxTravel = trackHeight - thumbHeight;
+		int thumbY = sidebarTop + (int)(thumbMaxTravel * (this.scrollOffset / (float)this.maxScroll));
+		guiGraphics.fill(trackX, thumbY, trackX + trackWidth, thumbY + thumbHeight, 0xFFC8C8C8);
+		guiGraphics.fill(trackX, thumbY, trackX + trackWidth, thumbY + 2, 0xFFFFFFFF);
+		guiGraphics.fill(trackX, thumbY + thumbHeight - 2, trackX + trackWidth, thumbY + thumbHeight, 0xFFB3B3B3);
 	}
 
 	private void renderPlayerModel(GuiGraphics guiGraphics, int mouseX, int mouseY) {
