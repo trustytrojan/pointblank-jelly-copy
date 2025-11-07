@@ -1,11 +1,11 @@
 package mod.pbj.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
 import mod.pbj.inventory.TacticalEquipmentContainerMenu;
 import mod.pbj.inventory.TacticalEquipmentSlot;
-import mod.pbj.mixin.SlotAccessor;
 import mod.pbj.tactical.TacticalSlotDefinition;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -55,6 +55,30 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 	private int maxScroll;
 	private Button scrollUpButton;
 	private Button scrollDownButton;
+
+	// Reflection fields for modifying Slot position
+	private static Field slotXField;
+	private static Field slotYField;
+	
+	static {
+		try {
+			slotXField = Slot.class.getDeclaredField("f_40219_"); // Obfuscated name for 'x'
+			slotXField.setAccessible(true);
+			slotYField = Slot.class.getDeclaredField("f_40220_"); // Obfuscated name for 'y'
+			slotYField.setAccessible(true);
+		} catch (NoSuchFieldException e) {
+			throw new RuntimeException("Failed to initialize Slot position fields", e);
+		}
+	}
+	
+	private static void setSlotPosition(Slot slot, int x, int y) {
+		try {
+			slotXField.setInt(slot, x);
+			slotYField.setInt(slot, y);
+		} catch (IllegalAccessException e) {
+			throw new RuntimeException("Failed to set slot position", e);
+		}
+	}
 
 	public TacticalEquipmentScreen(
 		TacticalEquipmentContainerMenu menu, Inventory playerInventory, Component title) {
@@ -234,15 +258,12 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 
 		for (int index = 0; index < this.tacticalSlots.size(); ++index) {
 			TacticalEquipmentSlot slot = this.tacticalSlots.get(index);
-			SlotAccessor accessor = (SlotAccessor)slot;
 			int relativeIndex = index - this.scrollOffset;
 			if (relativeIndex >= 0 && relativeIndex < VISIBLE_SLOT_COUNT) {
-				accessor.pointblank$setX(SIDEBAR_PADDING + 3);
-				accessor.pointblank$setY(SIDEBAR_TOP + relativeIndex * SLOT_SPACING);
+				setSlotPosition(slot, SIDEBAR_PADDING + 3, SIDEBAR_TOP + relativeIndex * SLOT_SPACING);
 				this.visibleSlotIndices[relativeIndex] = index;
 			} else {
-				accessor.pointblank$setX(OFFSCREEN);
-				accessor.pointblank$setY(OFFSCREEN);
+				setSlotPosition(slot, OFFSCREEN, OFFSCREEN);
 			}
 		}
 	}

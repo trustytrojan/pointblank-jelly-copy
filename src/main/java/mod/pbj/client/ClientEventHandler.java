@@ -39,7 +39,6 @@ import mod.pbj.util.ClientUtil;
 import mod.pbj.util.HitScan;
 import mod.pbj.util.MiscUtil;
 import mod.pbj.util.UpDownCounter;
-import mod.pbj.mixin.AbstractContainerScreenAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -112,6 +111,39 @@ import java.util.function.Supplier;
 @OnlyIn(Dist.CLIENT)
 public class ClientEventHandler {
 	private static final Logger LOGGER = LogManager.getLogger("pointblank");
+	
+	// Reflection fields for AbstractContainerScreen position access
+	private static final java.lang.reflect.Field leftPosField;
+	private static final java.lang.reflect.Field topPosField;
+	
+	static {
+		try {
+			// In production, AbstractContainerScreen fields are obfuscated
+			leftPosField = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97726_"); // leftPos
+			leftPosField.setAccessible(true);
+			topPosField = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97727_"); // topPos
+			topPosField.setAccessible(true);
+		} catch (NoSuchFieldException e) {
+			throw new RuntimeException("Failed to initialize AbstractContainerScreen field accessors", e);
+		}
+	}
+	
+	private static int getLeftPos(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) {
+		try {
+			return leftPosField.getInt(screen);
+		} catch (IllegalAccessException e) {
+			throw new RuntimeException("Failed to access leftPos field", e);
+		}
+	}
+	
+	private static int getTopPos(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) {
+		try {
+			return topPosField.getInt(screen);
+		} catch (IllegalAccessException e) {
+			throw new RuntimeException("Failed to access topPos field", e);
+		}
+	}
+	
 	public static final Lazy<KeyMapping> RELOAD_KEY =
 		Lazy.of(() -> new KeyMapping("key.pointblack.reload", Type.KEYSYM, 82, "key.categories.pointblank"));
 	public static final Lazy<KeyMapping> FIRE_MODE_KEY =
@@ -1281,9 +1313,8 @@ public class ClientEventHandler {
 			return;
 		}
 
-		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor)screen;
-		int left = accessor.pointblank$getLeftPos();
-		int top = accessor.pointblank$getTopPos();
+		int left = getLeftPos(screen);
+		int top = getTopPos(screen);
 		Button openTacticalButton =
 			Button.builder(Component.literal("T"), button -> {
 				Network.networkChannel.sendToServer(new ServerBoundOpenScreenPacket(ScreenType.TACTICAL_EQUIPMENT));

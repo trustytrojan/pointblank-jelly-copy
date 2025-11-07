@@ -8,12 +8,9 @@
                    "EntityMixin",
                    "LivingEntityMixin",
                    "SlotMixin",
-                   "StructureTemplatePoolMixin",
-                   "InventoryMixin"
+                   "StructureTemplatePoolMixin"
                ],
     "client":  [
-                   "AbstractContainerScreenAccessor",
-                   "SlotAccessor",
                    "AnimatableManagerAccessor",
                    "AnimationControllerAccessor",
                    "BakedModelMixin",
