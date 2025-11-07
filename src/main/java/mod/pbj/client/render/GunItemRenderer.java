@@ -27,6 +27,7 @@ import mod.pbj.feature.*;
 import mod.pbj.item.GunItem;
 import mod.pbj.mixin.BakedModelMixin;
 import mod.pbj.registry.EffectRegistry;
+import mod.pbj.util.ClientUtil;
 import mod.pbj.util.MiscUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -197,8 +198,10 @@ public class GunItemRenderer
 								GunStatePoseProvider.getInstance().clear(state.getId());
 							}
 
-							boolean isFirstPerson = itemDisplayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ||
-													itemDisplayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+							// Check if first person - use both ItemDisplayContext and ClientUtil for RealCamera compatibility
+							boolean isFirstPerson = (itemDisplayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ||
+													itemDisplayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) ||
+													ClientUtil.isFirstPerson(player);
 							poseStack.pushPose();
 							GunItem gunItem = (GunItem)stack.getItem();
 							this.hasScopeOverlay = gunItem.getScopeOverlay() != null;

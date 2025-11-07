@@ -118,11 +118,43 @@ public class ClientEventHandler {
 	
 	static {
 		try {
-			// In production, AbstractContainerScreen fields are obfuscated
-			leftPosField = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97726_"); // leftPos
-			leftPosField.setAccessible(true);
-			topPosField = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97727_"); // topPos
-			topPosField.setAccessible(true);
+			// Try to find the fields - in dev they're named, in production they're obfuscated
+			java.lang.reflect.Field tempLeftPos = null;
+			java.lang.reflect.Field tempTopPos = null;
+			
+			try {
+				// Try development names first
+				tempLeftPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("leftPos");
+				tempTopPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("topPos");
+			} catch (NoSuchFieldException e) {
+				// Try obfuscated names
+				try {
+					tempLeftPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97726_");
+					tempTopPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97727_");
+				} catch (NoSuchFieldException ex) {
+					// Last resort: search through all fields
+					for (java.lang.reflect.Field field : net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredFields()) {
+						if (field.getType() == int.class) {
+							if (tempLeftPos == null) {
+								tempLeftPos = field;
+							} else if (tempTopPos == null) {
+								tempTopPos = field;
+								break;
+							}
+						}
+					}
+				}
+			}
+			
+			if (tempLeftPos == null || tempTopPos == null) {
+				throw new NoSuchFieldException("Could not find leftPos and topPos fields in AbstractContainerScreen");
+			}
+			
+			tempLeftPos.setAccessible(true);
+			tempTopPos.setAccessible(true);
+			
+			leftPosField = tempLeftPos;
+			topPosField = tempTopPos;
 		} catch (NoSuchFieldException e) {
 			throw new RuntimeException("Failed to initialize AbstractContainerScreen field accessors", e);
 		}
@@ -238,7 +270,7 @@ public class ClientEventHandler {
 					ItemStack gunStack = GunItem.getMainHeldGunItemStack(player);
 					Minecraft mc = Minecraft.getInstance();
 					state.renderTick(player, gunStack, event.renderTickTime);
-					if (!mc.options.getCameraType().isFirstPerson()) {
+					if (!ClientUtil.isFirstPerson()) {
 						return;
 					}
 
@@ -555,7 +587,7 @@ public class ClientEventHandler {
 	public void onFovUpdate(ViewportEvent.ComputeFov event) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.player != null && !minecraft.player.getMainHandItem().isEmpty() &&
-			minecraft.options.getCameraType() == CameraType.FIRST_PERSON) {
+			ClientUtil.isFirstPerson()) {
 			ItemStack itemStack = minecraft.player.getMainHandItem();
 			if (itemStack.getItem() instanceof GunItem) {
 				int activeSlot = minecraft.player.getInventory().selected;
@@ -749,7 +781,7 @@ public class ClientEventHandler {
 	@SubscribeEvent
 	public void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.options.getCameraType().isFirstPerson()) {
+		if (ClientUtil.isFirstPerson()) {
 			GunClientState state = GunClientState.getMainHeldState();
 			if (state != null) {
 				PryAnimationController shakeAnimationController =
@@ -807,7 +839,7 @@ public class ClientEventHandler {
 				if (event.getOverlay() == VanillaGuiOverlay.HOTBAR.type() && minecraft.screen instanceof
 																				 AttachmentManagerScreen) {
 					event.setCanceled(true);
-				} else if (minecraft.options.getCameraType().isFirstPerson()) {
+				} else if (ClientUtil.isFirstPerson()) {
 					int activeSlot = minecraft.player.getInventory().selected;
 					GunClientState gunClientState =
 						GunClientState.getState(minecraft.player, itemStack, activeSlot, false);

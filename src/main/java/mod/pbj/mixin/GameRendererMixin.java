@@ -8,6 +8,7 @@ package mod.pbj.mixin;
 import mod.pbj.client.ClientSystem;
 import mod.pbj.client.GunClientState;
 import mod.pbj.client.render.AuxLevelRenderer;
+import mod.pbj.util.ClientUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,7 +32,7 @@ public class GameRendererMixin {
 	public void
 	render(float partialTick, long time, boolean p_109096_, CallbackInfo callbackInfo) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.options.getCameraType().isFirstPerson()) {
+		if (ClientUtil.isFirstPerson()) {
 			GunClientState state = GunClientState.getMainHeldState();
 			if (state != null) {
 				ClientSystem.getInstance().renderAux(state, partialTick, time);

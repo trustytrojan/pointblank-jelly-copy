@@ -4,9 +4,9 @@ import java.util.Collection;
 import java.util.List;
 import mod.pbj.client.controller.BlendingAnimationController;
 import mod.pbj.item.GunItem;
+import mod.pbj.util.ClientUtil;
 import mod.pbj.util.StateMachine;
 import mod.pbj.util.StateMachine.TransitionMode;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +36,7 @@ public class FirstPersonWalkingAnimationHandler {
 			FirstPersonWalkingAnimationHandler.PlayerWalkingState.NONE,
 			FirstPersonWalkingAnimationHandler.PlayerWalkingState.STANDING,
 			(ctx)
-				-> mc.options.getCameraType() == CameraType.FIRST_PERSON && !ctx.state.isDrawing() &&
+				-> ClientUtil.isFirstPerson() && !ctx.state.isDrawing() &&
 					   System.currentTimeMillis() - this.ts > 100L,
 			TransitionMode.AUTO,
 			null,
@@ -55,7 +55,7 @@ public class FirstPersonWalkingAnimationHandler {
 				FirstPersonWalkingAnimationHandler.PlayerWalkingState.OFF_GROUND_SPRINTING),
 			FirstPersonWalkingAnimationHandler.PlayerWalkingState.NONE,
 			(ctx)
-				-> mc.options.getCameraType() != CameraType.FIRST_PERSON,
+				-> !ClientUtil.isFirstPerson(),
 			TransitionMode.AUTO,
 			null,
 			null);
@@ -351,7 +351,7 @@ public class FirstPersonWalkingAnimationHandler {
 			Player mainPlayer = ClientUtils.getClientPlayer();
 			if (player == mainPlayer) {
 				PlayerWalkingStateContext context = new PlayerWalkingStateContext((LocalPlayer)player, itemStack);
-				if (mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+				if (ClientUtil.isFirstPerson()) {
 					this.firstPersonAnimationStateMachine.update(context);
 				} else {
 					this.firstPersonAnimationStateMachine.update(context);

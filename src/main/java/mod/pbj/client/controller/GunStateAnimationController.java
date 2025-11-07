@@ -78,7 +78,11 @@ public class GunStateAnimationController extends AnimationController<GunItem> im
 			}
 
 			ItemDisplayContext perspective = state.getData(DataTickets.ITEM_RENDER_PERSPECTIVE);
-			if (perspective != ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) {
+			// Check for first-person using both ItemDisplayContext and ClientUtil for RealCamera compatibility
+			boolean isFirstPerson = (perspective == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) || 
+									(perspective == ItemDisplayContext.FIRST_PERSON_LEFT_HAND) || 
+									ClientUtil.isFirstPerson();
+			if (!isFirstPerson) {
 				return PlayState.STOP;
 			} else {
 				ItemStack itemStack = state.getData(DataTickets.ITEMSTACK);
