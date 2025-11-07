@@ -4,8 +4,6 @@ import java.util.function.Supplier;
 import mod.pbj.attachment.AttachmentHost;
 import mod.pbj.inventory.AttachmentContainerMenu;
 import mod.pbj.inventory.CraftingContainerMenu;
-import mod.pbj.inventory.TacticalEquipmentContainerMenu;
-import mod.pbj.registry.CapabilityRegistry;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,16 +52,6 @@ public class ServerBoundOpenScreenPacket {
 								Component.translatable("screen.pointblank.attachments")));
 					}
 					break;
-				case TACTICAL_EQUIPMENT:
-					player.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT).ifPresent(handler -> {
-						NetworkHooks.openScreen(
-							player,
-							new SimpleMenuProvider(
-								(windowId, playerInventory, p)
-									-> new TacticalEquipmentContainerMenu(windowId, playerInventory, handler),
-								Component.translatable("screen.pointblank.tactical_equipment")));
-					});
-					break;
 			}
 		});
 		context.get().setPacketHandled(true);
@@ -71,8 +59,7 @@ public class ServerBoundOpenScreenPacket {
 
 	public enum ScreenType {
 			ATTACHMENTS,
-			CRAFTING,
-			TACTICAL_EQUIPMENT;
+			CRAFTING;
 
 		ScreenType() {}
 	}

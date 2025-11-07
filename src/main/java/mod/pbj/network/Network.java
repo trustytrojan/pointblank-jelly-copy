@@ -146,11 +146,5 @@ public class Network {
 			ClientBoundScriptInvoker::encode,
 			ClientBoundScriptInvoker::decode,
 			ClientBoundScriptInvoker::handle);
-		networkChannel.registerMessage(
-			24,
-			ClientBoundTacticalEquipmentSyncPacket.class,
-			ClientBoundTacticalEquipmentSyncPacket::encode,
-			ClientBoundTacticalEquipmentSyncPacket::decode,
-			ClientBoundTacticalEquipmentSyncPacket::handle);
 	}
 }

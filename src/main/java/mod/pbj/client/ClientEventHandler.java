@@ -15,13 +15,11 @@ import mod.pbj.client.controller.*;
 import mod.pbj.client.gui.AttachmentManagerScreen;
 import mod.pbj.client.gui.CraftingScreen;
 import mod.pbj.client.gui.GunItemOverlay;
-import mod.pbj.client.gui.TacticalEquipmentScreen;
 import mod.pbj.client.particle.EffectParticles;
 import mod.pbj.client.render.BaseModelBlockRenderer;
 import mod.pbj.client.render.CrosshairRenderer;
 import mod.pbj.client.render.DefaultProjectileRenderer;
 import mod.pbj.client.render.RenderUtil;
-import mod.pbj.client.render.layer.TacticalEquipmentArmorLayer;
 import mod.pbj.compat.playeranimator.PlayerAnimatorCompat;
 import mod.pbj.compat.vivecraft.VivecraftCompat;
 import mod.pbj.entity.EntityBuilder;
@@ -32,8 +30,6 @@ import mod.pbj.feature.FeatureProvider;
 import mod.pbj.item.*;
 import mod.pbj.network.AimingChangeRequestPacket;
 import mod.pbj.network.Network;
-import mod.pbj.network.ServerBoundOpenScreenPacket;
-import mod.pbj.network.ServerBoundOpenScreenPacket.ScreenType;
 import mod.pbj.registry.*;
 import mod.pbj.util.ClientUtil;
 import mod.pbj.util.HitScan;
@@ -44,11 +40,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import net.minecraft.client.model.EntityModel;
@@ -112,70 +105,7 @@ import java.util.function.Supplier;
 public class ClientEventHandler {
 	private static final Logger LOGGER = LogManager.getLogger("pointblank");
 	
-	// Reflection fields for AbstractContainerScreen position access
-	private static final java.lang.reflect.Field leftPosField;
-	private static final java.lang.reflect.Field topPosField;
-	
-	static {
-		try {
-			// Try to find the fields - in dev they're named, in production they're obfuscated
-			java.lang.reflect.Field tempLeftPos = null;
-			java.lang.reflect.Field tempTopPos = null;
-			
-			try {
-				// Try development names first
-				tempLeftPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("leftPos");
-				tempTopPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("topPos");
-			} catch (NoSuchFieldException e) {
-				// Try obfuscated names
-				try {
-					tempLeftPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97726_");
-					tempTopPos = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredField("f_97727_");
-				} catch (NoSuchFieldException ex) {
-					// Last resort: search through all fields
-					for (java.lang.reflect.Field field : net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredFields()) {
-						if (field.getType() == int.class) {
-							if (tempLeftPos == null) {
-								tempLeftPos = field;
-							} else if (tempTopPos == null) {
-								tempTopPos = field;
-								break;
-							}
-						}
-					}
-				}
-			}
-			
-			if (tempLeftPos == null || tempTopPos == null) {
-				throw new NoSuchFieldException("Could not find leftPos and topPos fields in AbstractContainerScreen");
-			}
-			
-			tempLeftPos.setAccessible(true);
-			tempTopPos.setAccessible(true);
-			
-			leftPosField = tempLeftPos;
-			topPosField = tempTopPos;
-		} catch (NoSuchFieldException e) {
-			throw new RuntimeException("Failed to initialize AbstractContainerScreen field accessors", e);
-		}
-	}
-	
-	private static int getLeftPos(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) {
-		try {
-			return leftPosField.getInt(screen);
-		} catch (IllegalAccessException e) {
-			throw new RuntimeException("Failed to access leftPos field", e);
-		}
-	}
-	
-	private static int getTopPos(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) {
-		try {
-			return topPosField.getInt(screen);
-		} catch (IllegalAccessException e) {
-			throw new RuntimeException("Failed to access topPos field", e);
-		}
-	}
-	
+
 	public static final Lazy<KeyMapping> RELOAD_KEY =
 		Lazy.of(() -> new KeyMapping("key.pointblack.reload", Type.KEYSYM, 82, "key.categories.pointblank"));
 	public static final Lazy<KeyMapping> FIRE_MODE_KEY =
@@ -186,8 +116,6 @@ public class ClientEventHandler {
 		Lazy.of(() -> new KeyMapping("key.pointblack.attachments", Type.KEYSYM, 89, "key.categories.pointblank"));
 	public static final Lazy<KeyMapping> SCOPE_SWITCH_KEY =
 		Lazy.of(() -> new KeyMapping("key.pointblack.scope_switch", Type.KEYSYM, 86, "key.categories.pointblank"));
-	public static final Lazy<KeyMapping> TACTICAL_EQUIPMENT_KEY =
-		Lazy.of(() -> new KeyMapping("key.pointblack.tactical_equipment", Type.KEYSYM, 88, "key.categories.pointblank"));
 	private static final ReentrantLock mainLoopLock = new ReentrantLock();
 	private static ClientEventHandler INSTANCE = null;
 	private final InertiaController scopeInertiaController = new InertiaController(0.06, 0.2, 0.1);
@@ -397,13 +325,6 @@ public class ClientEventHandler {
 				while (ATTACHMENT_KEY.get().consumeClick()) {
 					if (heldItem != null && heldItem.getItem() instanceof AttachmentHost) {
 						Attachments.tryAttachmentMode(player, heldItem);
-					}
-				}
-
-				while (TACTICAL_EQUIPMENT_KEY.get().consumeClick()) {
-					if (mc.screen == null) {
-						Network.networkChannel.sendToServer(
-							new ServerBoundOpenScreenPacket(ServerBoundOpenScreenPacket.ScreenType.TACTICAL_EQUIPMENT));
 					}
 				}
 
@@ -1339,24 +1260,6 @@ public class ClientEventHandler {
 		}
 	}
 
-	@SubscribeEvent
-	public void onInventoryScreenInit(ScreenEvent.Init.Post event) {
-		if (!(event.getScreen() instanceof InventoryScreen screen)) {
-			return;
-		}
-
-		int left = getLeftPos(screen);
-		int top = getTopPos(screen);
-		Button openTacticalButton =
-			Button.builder(Component.literal("T"), button -> {
-				Network.networkChannel.sendToServer(new ServerBoundOpenScreenPacket(ScreenType.TACTICAL_EQUIPMENT));
-			})
-				.bounds(left + 76, top + 42, 18, 18)
-				.tooltip(Tooltip.create(Component.translatable("screen.pointblank.tactical_equipment.open")))
-				.build();
-		event.addListener(openTacticalButton);
-	}
-
 	private float getCrosshairExpansionRatio(Player player, GunClientState gunClientState) {
 		float inaccuracy = 2.0F;
 		float baseExpansion = 1.0F;
@@ -1404,15 +1307,12 @@ public class ClientEventHandler {
 
 		@SubscribeEvent
 		public static void registerKeybindings(RegisterKeyMappingsEvent event) {
-			event.register(ClientEventHandler.RELOAD_KEY.get());
-			event.register(ClientEventHandler.FIRE_MODE_KEY.get());
-			event.register(ClientEventHandler.INSPECT_KEY.get());
-			event.register(ClientEventHandler.ATTACHMENT_KEY.get());
-			event.register(ClientEventHandler.SCOPE_SWITCH_KEY.get());
-			event.register(ClientEventHandler.TACTICAL_EQUIPMENT_KEY.get());
-		}
-
-		@SubscribeEvent
+		event.register(ClientEventHandler.RELOAD_KEY.get());
+		event.register(ClientEventHandler.FIRE_MODE_KEY.get());
+		event.register(ClientEventHandler.INSPECT_KEY.get());
+		event.register(ClientEventHandler.ATTACHMENT_KEY.get());
+		event.register(ClientEventHandler.SCOPE_SWITCH_KEY.get());
+	}		@SubscribeEvent
 		public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
 			event.registerBlockEntityRenderer(
 				BlockEntityRegistry.WORKSTATION_BLOCK_ENTITY.get(),
@@ -1434,19 +1334,6 @@ public class ClientEventHandler {
 		}
 
 		@SubscribeEvent
-		public static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
-			PlayerRenderer defaultRenderer = event.getSkin("default");
-			if (defaultRenderer != null) {
-				defaultRenderer.addLayer(new TacticalEquipmentArmorLayer(defaultRenderer, event, false));
-			}
-
-			PlayerRenderer slimRenderer = event.getSkin("slim");
-			if (slimRenderer != null) {
-				slimRenderer.addLayer(new TacticalEquipmentArmorLayer(slimRenderer, event, true));
-			}
-		}
-
-		@SubscribeEvent
 		public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
 			event.registerSpriteSet(
 				ParticleRegistry.IMPACT_PARTICLE.get(), EffectParticles.EffectParticleProvider::new);
@@ -1456,7 +1343,6 @@ public class ClientEventHandler {
 		public static void setupClient(FMLClientSetupEvent evt) {
 			MenuScreens.register(MenuRegistry.ATTACHMENTS.get(), AttachmentManagerScreen::new);
 			MenuScreens.register(MenuRegistry.CRAFTING.get(), CraftingScreen::new);
-			MenuScreens.register(MenuRegistry.TACTICAL_EQUIPMENT.get(), TacticalEquipmentScreen::new);
 			PlayerAnimatorCompat.getInstance().registerAnimationTypes();
 			ThirdPersonAnimationRegistry.init();
 			// for (ExtensionRegistry.Extension extension : PointBlankJelly.instance.extensionRegistry.getExtensions())

@@ -18,8 +18,6 @@ import mod.pbj.network.Network;
 import mod.pbj.registry.*;
 import mod.pbj.script.ScriptParser;
 import mod.pbj.util.*;
-import mod.pbj.tactical.TacticalEquipmentHelper;
-import mod.pbj.tactical.TacticalEquipmentProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataGenerator;
@@ -33,7 +31,6 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.world.Containers;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
@@ -50,7 +47,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.data.event.GatherDataEvent;
 import net.minecraftforge.event.AddPackFindersEvent;
-import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -179,14 +175,7 @@ public class PointBlankJelly {
 
 	private void loadComplete(FMLLoadCompleteEvent event) {}
 
-	@SubscribeEvent
-	public void attachCapabilities(AttachCapabilitiesEvent<Entity> event) {
-		if (event.getObject() instanceof Player player) {
-			TacticalEquipmentProvider provider = new TacticalEquipmentProvider(player);
-			event.addCapability(TacticalEquipmentHelper.CAPABILITY_ID, provider);
-			event.addListener(provider::invalidate);
-		}
-	}
+
 
 	@SubscribeEvent
 	public void onVillagerTradesEvent(VillagerTradesEvent event) {
@@ -249,11 +238,7 @@ public class PointBlankJelly {
 			}
 		}
 
-		if (event.phase == TickEvent.Phase.END) {
-			event.player
-				.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-				.ifPresent(handler -> TacticalEquipmentHelper.tickArmor(event.player, handler));
-		}
+
 	}
 
 	@SubscribeEvent
@@ -284,16 +269,7 @@ public class PointBlankJelly {
 		}
 	}
 
-	@SubscribeEvent
-	public void onPlayerClone(PlayerEvent.Clone event) {
-		event.getOriginal().reviveCaps();
-		event.getOriginal()
-			.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-			.ifPresent(oldHandler -> event.getEntity()
-				.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-				.ifPresent(newHandler -> newHandler.deserializeNBT(oldHandler.serializeNBT())));
-		event.getOriginal().invalidateCaps();
-	}
+
 
 	@SubscribeEvent
 	public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
@@ -310,8 +286,6 @@ public class PointBlankJelly {
 						.filter(Objects::nonNull)
 						.map((v) -> BuiltInRegistries.ITEM.getId(v.get()))
 						.collect(Collectors.toList())));
-			player.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-				.ifPresent(handler -> TacticalEquipmentHelper.sync((ServerPlayer)player, handler));
 		}
 	}
 
@@ -330,8 +304,6 @@ public class PointBlankJelly {
 						.filter(Objects::nonNull)
 						.map((v) -> BuiltInRegistries.ITEM.getId(v.get()))
 						.collect(Collectors.toList())));
-			player.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-				.ifPresent(handler -> TacticalEquipmentHelper.sync((ServerPlayer)player, handler));
 		}
 	}
 
@@ -350,8 +322,6 @@ public class PointBlankJelly {
 						.filter(Objects::nonNull)
 						.map((v) -> BuiltInRegistries.ITEM.getId(v.get()))
 						.collect(Collectors.toList())));
-			player.getCapability(CapabilityRegistry.TACTICAL_EQUIPMENT)
-				.ifPresent(handler -> TacticalEquipmentHelper.sync((ServerPlayer)player, handler));
 		}
 	}
 
