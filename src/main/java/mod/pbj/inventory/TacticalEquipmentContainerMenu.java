@@ -9,14 +9,21 @@ import mod.pbj.tactical.TacticalEquipmentHandler;
 import mod.pbj.tactical.TacticalEquipmentHelper;
 import mod.pbj.tactical.TacticalSlotDefinition;
 import mod.pbj.tactical.TacticalSlots;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
@@ -44,6 +51,9 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 	private final int offhandSlotIndex;
 	private final int playerInventoryStart;
 	private final int hotbarStart;
+	private final CraftingContainer craftSlots;
+	private final ResultContainer resultSlots;
+	private final Player player;
 
 	public TacticalEquipmentContainerMenu(int containerId, Inventory playerInventory) {
 		this(containerId, playerInventory, TacticalEquipmentHelper.getHandler(playerInventory.player));
@@ -52,10 +62,13 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 	public TacticalEquipmentContainerMenu(
 		int containerId, Inventory playerInventory, TacticalEquipmentHandler handler) {
 		super(MenuRegistry.TACTICAL_EQUIPMENT.get(), containerId);
+		this.player = playerInventory.player;
 		this.slotDefinitions = TacticalSlots.definitions();
 		this.equipmentHandler = handler != null ? handler : new TacticalEquipmentHandler(playerInventory.player);
 		this.tacticalSlots = new ArrayList<>(this.slotDefinitions.size());
 		this.armorSlotLookup = new EnumMap<>(EquipmentSlot.class);
+		this.craftSlots = new TransientCraftingContainer(this, 2, 2);
+		this.resultSlots = new ResultContainer();
 
 		for (int i = 0; i < this.slotDefinitions.size(); ++i) {
 			TacticalSlotDefinition definition = this.slotDefinitions.get(i);
@@ -77,6 +90,16 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 		this.armorSlotEnd = this.slots.size();
 
 		this.offhandSlotIndex = this.addSlot(new Slot(playerInventory, 40, OFFHAND_X, OFFHAND_Y)).index;
+
+		// Crafting grid (2x2)
+		int craftBaseX = SIDEBAR_WIDTH + 98;
+		int craftBaseY = 18;
+		this.addSlot(new ResultSlot(playerInventory.player, this.craftSlots, this.resultSlots, 0, craftBaseX + 56, craftBaseY + 10));
+		for (int row = 0; row < 2; ++row) {
+			for (int col = 0; col < 2; ++col) {
+				this.addSlot(new Slot(this.craftSlots, col + row * 2, craftBaseX + col * 18, craftBaseY + row * 18));
+			}
+		}
 
 		// Player inventory (3 rows of 9 slots)
 		int inventoryStartX = PLAYER_INVENTORY_X;
@@ -100,6 +123,31 @@ public class TacticalEquipmentContainerMenu extends AbstractContainerMenu {
 	@Override
 	public boolean stillValid(Player player) {
 		return true;
+	}
+
+	@Override
+	public void slotsChanged(Container container) {
+		if (container == this.craftSlots) {
+			this.slotChangedCraftingGrid();
+		}
+	}
+
+	private void slotChangedCraftingGrid() {
+		if (!this.player.level().isClientSide) {
+			ItemStack result = ItemStack.EMPTY;
+			var optional = this.player.level().getServer().getRecipeManager()
+				.getRecipeFor(RecipeType.CRAFTING, this.craftSlots, this.player.level());
+			if (optional.isPresent()) {
+				result = optional.get().assemble(this.craftSlots, this.player.level().registryAccess());
+			}
+			this.resultSlots.setItem(0, result);
+		}
+	}
+
+	@Override
+	public void removed(Player player) {
+		super.removed(player);
+		this.clearContainer(player, this.craftSlots);
 	}
 
 	@Override

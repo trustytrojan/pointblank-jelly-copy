@@ -26,6 +26,20 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 		new ResourceLocation("pointblank", "textures/gui/sidebart.png");
 	private static final ResourceLocation SLOT_TEXTURE =
 		new ResourceLocation("pointblank", "textures/gui/tac_slotpng.png");
+	private static final ResourceLocation SCROLL_UP_NORMAL =
+		new ResourceLocation("pointblank", "textures/gui/up_bt0.png");
+	private static final ResourceLocation SCROLL_UP_HOVER =
+		new ResourceLocation("pointblank", "textures/gui/up_bt1.png");
+	private static final ResourceLocation SCROLL_DOWN_NORMAL =
+		new ResourceLocation("pointblank", "textures/gui/down_bt0.png");
+	private static final ResourceLocation SCROLL_DOWN_HOVER =
+		new ResourceLocation("pointblank", "textures/gui/down_bt1.png");
+	private static final ResourceLocation[] ARMOR_SLOT_TEXTURES = new ResourceLocation[] {
+		new ResourceLocation("minecraft", "textures/item/empty_armor_slot_helmet.png"),
+		new ResourceLocation("minecraft", "textures/item/empty_armor_slot_chestplate.png"),
+		new ResourceLocation("minecraft", "textures/item/empty_armor_slot_leggings.png"),
+		new ResourceLocation("minecraft", "textures/item/empty_armor_slot_boots.png")
+	};
 	private static final int SIDEBAR_WIDTH = TacticalEquipmentContainerMenu.SIDEBAR_WIDTH;
 	private static final int SIDEBAR_PADDING = 7;
 	private static final int SIDEBAR_TOP = 26;
@@ -39,6 +53,8 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 	private List<TacticalEquipmentSlot> tacticalSlots;
 	private int scrollOffset;
 	private int maxScroll;
+	private Button scrollUpButton;
+	private Button scrollDownButton;
 
 	public TacticalEquipmentScreen(
 		TacticalEquipmentContainerMenu menu, Inventory playerInventory, Component title) {
@@ -60,9 +76,30 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 		Arrays.fill(this.visibleSlotIndices, -1);
 		this.addRenderableWidget(
 			Button.builder(Component.literal("<"), button -> this.returnToInventory())
-				.bounds(this.leftPos + SIDEBAR_WIDTH - 20, this.topPos + 4, 18, 18)
+				.bounds(this.leftPos + SIDEBAR_WIDTH + 76, this.topPos + 42, 18, 18)
 				.tooltip(Tooltip.create(Component.translatable("screen.pointblank.tactical_equipment.close")))
 				.build());
+		
+		// Scroll up button (invisible but clickable)
+		this.scrollUpButton = new InvisibleButton(
+			this.leftPos + 5, this.topPos + 6, 26, 8,
+			button -> {
+				if (this.scrollOffset > 0) {
+					this.scrollOffset--;
+				}
+			});
+		this.addRenderableWidget(this.scrollUpButton);
+		
+		// Scroll down button (invisible but clickable)
+		this.scrollDownButton = new InvisibleButton(
+			this.leftPos + 5, this.topPos + 152, 26, 8,
+			button -> {
+				if (this.scrollOffset < this.maxScroll) {
+					this.scrollOffset++;
+				}
+			});
+		this.addRenderableWidget(this.scrollDownButton);
+		
 		this.updateVisibleSlots();
 	}
 
@@ -75,7 +112,7 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 
 		guiGraphics.blit(
 			SIDEBAR_TEXTURE,
-			sidebarLeft,
+			sidebarLeft + 2,
 			sidebarTop,
 			0,
 			0,
@@ -94,11 +131,25 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 			166);
 
 		this.renderSidebar(guiGraphics);
+		this.renderArmorSlotIcons(guiGraphics);
 		this.renderPlayerModel(guiGraphics, mouseX, mouseY);
+	}
+	
+	private void renderArmorSlotIcons(GuiGraphics guiGraphics) {
+		for (int i = 0; i < 4; i++) {
+			Slot slot = this.menu.slots.get(this.menu.getTacticalSlots().size() + i);
+			if (slot != null && !slot.hasItem()) {
+				guiGraphics.blit(
+					ARMOR_SLOT_TEXTURES[i],
+					this.leftPos + slot.x,
+					this.topPos + slot.y,
+					0, 0, 16, 16, 16, 16);
+			}
+		}
 	}
 
 	private void renderSidebar(GuiGraphics guiGraphics) {
-		int sidebarLeft = this.leftPos + SIDEBAR_PADDING;
+		int sidebarLeft = this.leftPos + SIDEBAR_PADDING + 3;
 		int sidebarTop = this.topPos + SIDEBAR_TOP;
 
 		for (int i = 0; i < VISIBLE_SLOT_COUNT; ++i) {
@@ -126,19 +177,7 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 	}
 
 	private void renderScrollBar(GuiGraphics guiGraphics, int sidebarTop) {
-		int trackWidth = 4;
-		int trackX = this.leftPos + SIDEBAR_WIDTH - 8;
-		int trackHeight = VISIBLE_SLOT_COUNT * SLOT_SPACING - (SLOT_SPACING - SLOT_SIZE);
-
-		guiGraphics.fill(trackX - 1, sidebarTop - 1, trackX + trackWidth + 1, sidebarTop + trackHeight + 1, 0xFFB4B4B4);
-		guiGraphics.fill(trackX, sidebarTop, trackX + trackWidth, sidebarTop + trackHeight, 0xFFE3E3E3);
-
-		int thumbHeight = Math.max(12, (int)(trackHeight * (VISIBLE_SLOT_COUNT / (float)this.tacticalSlots.size())));
-		int thumbMaxTravel = trackHeight - thumbHeight;
-		int thumbY = sidebarTop + (int)(thumbMaxTravel * (this.scrollOffset / (float)this.maxScroll));
-		guiGraphics.fill(trackX, thumbY, trackX + trackWidth, thumbY + thumbHeight, 0xFFC8C8C8);
-		guiGraphics.fill(trackX, thumbY, trackX + trackWidth, thumbY + 2, 0xFFFFFFFF);
-		guiGraphics.fill(trackX, thumbY + thumbHeight - 2, trackX + trackWidth, thumbY + thumbHeight, 0xFFB3B3B3);
+		// Scrollbar rendering disabled - invisible scrollbar
 	}
 
 	private void renderPlayerModel(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -159,8 +198,10 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		this.updateVisibleSlots();
+		this.updateScrollButtons();
 		this.renderBackground(guiGraphics);
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
+		this.renderScrollButtons(guiGraphics, mouseX, mouseY);
 		this.renderSidebarTooltip(guiGraphics, mouseX, mouseY);
 		this.renderTooltip(guiGraphics, mouseX, mouseY);
 	}
@@ -196,13 +237,46 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 			SlotAccessor accessor = (SlotAccessor)slot;
 			int relativeIndex = index - this.scrollOffset;
 			if (relativeIndex >= 0 && relativeIndex < VISIBLE_SLOT_COUNT) {
-				accessor.pointblank$setX(SIDEBAR_PADDING);
+				accessor.pointblank$setX(SIDEBAR_PADDING + 3);
 				accessor.pointblank$setY(SIDEBAR_TOP + relativeIndex * SLOT_SPACING);
 				this.visibleSlotIndices[relativeIndex] = index;
 			} else {
 				accessor.pointblank$setX(OFFSCREEN);
 				accessor.pointblank$setY(OFFSCREEN);
 			}
+		}
+	}
+
+	private void updateScrollButtons() {
+		// Keep buttons invisible - we render them manually
+		// But update their active state for click detection
+		this.scrollUpButton.active = this.scrollOffset > 0;
+		this.scrollDownButton.active = this.scrollOffset < this.maxScroll;
+	}
+
+	private void renderScrollButtons(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		
+		// Render scroll up button
+		if (this.scrollUpButton.active) {
+			boolean isHoveredUp = this.scrollUpButton.isMouseOver(mouseX, mouseY);
+			ResourceLocation upTexture = isHoveredUp ? SCROLL_UP_HOVER : SCROLL_UP_NORMAL;
+			guiGraphics.blit(
+				upTexture,
+				this.leftPos + 5,
+				this.topPos + 6,
+				0, 0, 26, 8, 26, 8);
+		}
+		
+		// Render scroll down button
+		if (this.scrollDownButton.active) {
+			boolean isHoveredDown = this.scrollDownButton.isMouseOver(mouseX, mouseY);
+			ResourceLocation downTexture = isHoveredDown ? SCROLL_DOWN_HOVER : SCROLL_DOWN_NORMAL;
+			guiGraphics.blit(
+				downTexture,
+				this.leftPos + 5,
+				this.topPos + 152,
+				0, 0, 26, 8, 26, 8);
 		}
 	}
 
@@ -225,6 +299,18 @@ public class TacticalEquipmentScreen extends AbstractContainerScreen<TacticalEqu
 		if (this.minecraft.player != null) {
 			this.minecraft.player.closeContainer();
 			this.minecraft.setScreen(new InventoryScreen(this.minecraft.player));
+		}
+	}
+
+	// Invisible button that doesn't render itself
+	private static class InvisibleButton extends Button {
+		public InvisibleButton(int x, int y, int width, int height, OnPress onPress) {
+			super(x, y, width, height, Component.empty(), onPress, DEFAULT_NARRATION);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			// Don't render anything - we handle rendering elsewhere
 		}
 	}
 }

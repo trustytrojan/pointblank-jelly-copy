@@ -1288,7 +1288,7 @@ public class ClientEventHandler {
 			Button.builder(Component.literal("T"), button -> {
 				Network.networkChannel.sendToServer(new ServerBoundOpenScreenPacket(ScreenType.TACTICAL_EQUIPMENT));
 			})
-				.bounds(left - 22, top + 8, 20, 20)
+				.bounds(left + 76, top + 42, 18, 18)
 				.tooltip(Tooltip.create(Component.translatable("screen.pointblank.tactical_equipment.open")))
 				.build();
 		event.addListener(openTacticalButton);

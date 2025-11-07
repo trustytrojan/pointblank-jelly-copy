@@ -15,7 +15,7 @@ public class RecipeTypeRegistry {
 	public static final RegistryObject<RecipeType<PointBlankRecipe>> DEFAULT_RECIPE_TYPE;
 
 	private static <T extends Recipe<?>> RegistryObject<RecipeType<T>> create(String name) {
-		return RECIPE_TYPES.register(name, () -> new RecipeType<>() {
+		return RECIPE_TYPES.register(name, () -> new RecipeType<T>() {
 			public String toString() {
 				return name;
 			}
