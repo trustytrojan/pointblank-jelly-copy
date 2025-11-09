@@ -198,7 +198,13 @@ public class PlayerAnimatorCompatImpl extends PlayerAnimatorCompat {
 					player.onGround() && (dmx != (double)0.0F || dmz != (double)0.0F) && (double)walkingSpeed > 0.01) {
 					Vec3 horizontalMovement = new Vec3(dmx, 0.0F, dmz);
 					Vec3 viewVector = player.getViewVector(0.0F);
-					Vec3 facingDir = viewVector.normalize();
+					Vec3 facingDir = new Vec3(viewVector.x, 0.0F, viewVector.z);
+					if (facingDir.lengthSqr() > 1.0E-4) {
+						facingDir = facingDir.normalize();
+					} else {
+						float interpolatedYaw = Mth.rotLerp(partialTick, player.yHeadRotO, player.yHeadRot);
+						facingDir = Vec3.directionFromRotation(0.0F, interpolatedYaw);
+					}
 					Vec3 movementDir = horizontalMovement.normalize();
 					double dotProduct = movementDir.dot(facingDir);
 					if (player.isSprinting() && !player.isCrouching()) {
