@@ -8,6 +8,8 @@ import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
 import dev.kosmx.playerAnim.core.util.Ease;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import java.util.List;
 import java.util.Objects;
 import mod.pbj.Config;
@@ -25,9 +27,13 @@ import net.minecraft.world.phys.Vec3;
 public class PlayerAnimatorCompatImpl extends PlayerAnimatorCompat {
 	private static final int DEFAULT_FADE_OUT_TICKS = 8;
 	private final PlayerAnimationRegistry<KeyframeAnimation> animationRegistry = new PlayerAnimationRegistryImpl();
+	// Prevents multiple render passes within the same game tick from re-triggering animations.
+	private final Int2IntMap lastProcessedTicks = new Int2IntOpenHashMap();
 	private boolean isClearRequired;
 
-	protected PlayerAnimatorCompatImpl() {}
+	protected PlayerAnimatorCompatImpl() {
+		this.lastProcessedTicks.defaultReturnValue(Integer.MIN_VALUE);
+	}
 
 	public boolean isEnabled() {
 		return Config.thirdPersonAnimationsEnabled;
@@ -168,6 +174,14 @@ public class PlayerAnimatorCompatImpl extends PlayerAnimatorCompat {
 	}
 
 	public void handlePlayerThirdPersonMovement(Player player, float partialTick) {
+		int entityId = player.getId();
+		int currentTick = player.tickCount;
+		if (!this.isClearRequired && this.lastProcessedTicks.get(entityId) == currentTick) {
+			return;
+		}
+
+		this.lastProcessedTicks.put(entityId, currentTick);
+
 		ItemStack itemStack = player.getMainHandItem();
 		if (!this.isClearRequired && itemStack != null) {
 			Item item = itemStack.getItem();
@@ -253,6 +267,7 @@ public class PlayerAnimatorCompatImpl extends PlayerAnimatorCompat {
 		this.stopAnimation(player, PlayerAnimationPartGroup.HEAD);
 		this.stopAnimation(player, PlayerAnimationPartGroup.BODY);
 		this.stopAnimation(player, PlayerAnimationPartGroup.AUX);
+		this.lastProcessedTicks.remove(player.getId());
 		this.isClearRequired = false;
 	}
 }
