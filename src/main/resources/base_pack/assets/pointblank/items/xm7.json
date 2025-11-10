@@ -2,100 +2,49 @@
     "name": "xm7",
     "type": "Gun",
     "maxAmmoCapacity": 20,
-    "compatibleAmmo": ["ammo68","ammocreative"],
+    "compatibleAmmo": ["ammocreative", "ammo68"],
     "damage": 6.5,
-    "rpm": 600,
-    "fireModes": ["SINGLE", "AUTOMATIC"],
+    "rpm": 630,
+    "fireModes": ["SINGLE", "AUTOMATIC", "BURST"],
     "fireSound": "xm7_unsilenced",
     "animationType": "rifle",
     "compatibleAttachments": [
-        "cantedrail",
-        "m203launcher",
-        "ulg99cannon",
-        "m870modshotgun",
-        "xm7_suppressor"
+        "cantedrail"
     ],
     "compatibleAttachmentGroups": [
         "ar_sightsandscopes",
-        "underbarrel",
-        "underbarrel_2",
+        "xm7_muzzle",
         "xm7_skins"
     ],
     "defaultAttachments": [
-        "spear"
+        "spear",
+        "xm7_suppressor"
     ],
-    "gunRecoilInitialAmplitude" : 0.9,
-    "shakeRecoilAmplitude" : 0.35,
-    "shakeRecoilSpeed" : 2,
-    "viewRecoilAmplitude" : 1.85,
+    "gunRecoilInitialAmplitude": 0.9,
+    "gunRecoilPitchMultiplier": 1.1,
+    "shakeRecoilAmplitude": 0.35,
+    "shakeRecoilSpeed": 2.0,
+    "viewRecoilAmplitude": 1.8,
     "phasedReloads": [
         {
             "phase": "RELOADING",
             "condition": {
                 "allOf": [
-                    { "onEmptyReload": true },
-                    { "unselectedFireMode": "grenade_launcher" },
-                    { "unselectedFireMode": "laser_cannon" },
-                    { "unselectedFireMode": "shotgun" }
+                    { "onEmptyReload": true }
                 ]
             },
-            "duration": 2850,
+            "duration": 2720,
             "animation": "animation.model.reloadempty"
         },
         {
             "phase": "RELOADING",
             "condition": {
                 "allOf": [
-                    { "onEmptyReload": false },
-                    { "unselectedFireMode": "grenade_launcher" },
-                    { "unselectedFireMode": "laser_cannon" },
-                    { "unselectedFireMode": "shotgun" }
+                    { "onEmptyReload": false }
                 ]
             },
-            "duration": 1850,
+            "duration": 1730,
             "animation": "animation.model.reload"
-        },
-        {
-            "phase": "RELOADING",
-            "condition": {
-                "allOf": [
-                    { "selectedFireMode": "grenade_launcher" }
-                ]
-            },
-            "duration": 2150,
-            "animation": "animation.model.launcherreload"
-        },
-        {
-            "phase": "RELOADING",
-            "condition": {
-                "allOf": [
-                    { "selectedFireMode": "laser_cannon" }
-                ]
-            },
-            "duration": 2750,
-            "animation": "animation.model.laserreload"
-        },
-        {
-            "phase": "RELOADING",
-            "condition": {
-                "allOf": [
-                    { "onEmptyReload": false },
-                    { "selectedFireMode": "shotgun" }
-                ]
-            },
-            "duration": 2050,
-            "animation": "animation.model.shotgunreload"
-        },
-        {
-            "phase": "RELOADING",
-            "condition": {
-                "allOf": [
-                    { "onEmptyReload": true },
-                    { "selectedFireMode": "shotgun" }
-                ]
-            },
-            "duration": 2550,
-            "animation": "animation.model.shotgunreloadempty"
         }
     ],
     "drawAnimations": [
@@ -107,7 +56,7 @@
     "inspectAnimations": [
         {
             "name": "animation.model.inspect",
-            "duration": 5500
+            "duration": 5480
         }
     ],
     "effects": [
@@ -123,39 +72,26 @@
     "features": [
         {
             "type": "Aiming",
-            "zoom": 0.3,
+            "zoom": 0.25,
             "condition": {
                 "allOf": [
-                    { "doesNotHaveAttachmentGroup": "ar_sightsandscopes"},
-                    { "unselectedFireMode": "grenade_launcher"},
-                    { "unselectedFireMode": "laser_cannon"},
-                    { "unselectedFireMode": "shotgun"}
+                    { "doesNotHaveAttachmentGroup": "ar_sightsandscopes"}
                 ]
             }
         },
         {
             "type": "Sound",
             "fireSound": "xm7",
-            "fireSoundVolume": 1,
+            "fireSoundVolume": 1.0,
             "condition": {
                 "allOf": [
-                    { "hasAttachmentGroup": "ar_suppressors"},
-                    { "unselectedFireMode": "grenade_launcher"},
-                    { "unselectedFireMode": "laser_cannon"},
-                    { "unselectedFireMode": "shotgun"}
+                    { "hasAttachment": "xm7_suppressor"}
                 ]
             }
         },
         {
             "type": "PartVisibility",
             "parts": [
-                {
-                    "name": "sights",
-                    "visible": false,
-                    "condition": {
-                        "allOf": [{"hasAttachmentGroup": "ar_sightsandscopes"}]
-                    }
-                },
                 {
                     "name": "rearsightflipped",
                     "visible": true,
@@ -171,24 +107,17 @@
                     }
                 },
                 {
-                    "name": "launcher",
-                    "visible": true,
+                    "name": "frontsight",
+                    "visible": false,
                     "condition": {
-                        "allOf": [{"hasAttachment": "m203launcher"}]
+                        "allOf": [{"hasAttachmentGroup": "ar_sightsandscopes"}]
                     }
                 },
                 {
-                    "name": "shotgun",
-                    "visible": true,
+                    "name": "rearsight",
+                    "visible": false,
                     "condition": {
-                        "allOf": [{"hasAttachment": "m870modshotgun"}]
-                    }
-                },
-                {
-                    "name": "lasercannon",
-                    "visible": true,
-                    "condition": {
-                        "allOf": [{"hasAttachment": "ulg99cannon"}]
+                        "allOf": [{"hasAttachmentGroup": "ar_sightsandscopes"}]
                     }
                 }
             ]
@@ -198,15 +127,12 @@
             "effects": [
                 {
                     "phase": "firing",
-                    "name": "muzzle_flash_small"
+                    "name": "muzzle_flash"
                 }
             ],
             "condition": {
                 "allOf": [
-                    { "doesNotHaveAttachmentGroup": "ar_suppressors"},
-                    { "unselectedFireMode": "grenade_launcher"},
-                    { "unselectedFireMode": "laser_cannon"},
-                    { "unselectedFireMode": "shotgun"}
+                    { "doesNotHaveAttachment": "xm7_suppressor"}
                 ]
             }
         }
