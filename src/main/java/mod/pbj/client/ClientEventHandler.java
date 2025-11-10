@@ -118,6 +118,9 @@ public class ClientEventHandler {
 		Lazy.of(() -> new KeyMapping("key.pointblack.scope_switch", Type.KEYSYM, 86, "key.categories.pointblank"));
 	private static final ReentrantLock mainLoopLock = new ReentrantLock();
 	private static ClientEventHandler INSTANCE = null;
+	private boolean bodyAlignmentActive;
+	private float alignedBodyYaw;
+	private long lastBodyAlignmentTimeNs;
 	private final InertiaController scopeInertiaController = new InertiaController(0.06, 0.2, 0.1);
 	private final InertiaController inertiaController = new InertiaController(0.01, 0.1, 1.2217305F);
 	public static InertiaController reticleInertiaController = new InertiaController(0.005, 0.05, 1.0F);
@@ -447,6 +450,8 @@ public class ClientEventHandler {
 						GunClientState.getMainHeldState().decreaseTotalUninterruptedFireTime();
 					}
 				}
+
+				this.updateBodyAlignment(player);
 			}
 
 			mainLoopLock.unlock();
@@ -656,26 +661,50 @@ public class ClientEventHandler {
 
 	private void handlePlayerFirstPersonMovement(Player player, ItemStack itemStack) {
 		this.firstPersonWalkingAnimationHandler.handlePlayerFirstPersonMovement(player, itemStack);
-		this.alignBodyWithCamera(player, itemStack);
+		this.applyBodyAlignment(player);
 	}
 
-	private void alignBodyWithCamera(Player player, ItemStack itemStack) {
-		if (itemStack == null || !(itemStack.getItem() instanceof GunItem) || player == null) {
+	private void applyBodyAlignment(Player player) {
+		if (!this.bodyAlignmentActive || player == null || player != Minecraft.getInstance().player) {
 			return;
 		}
 
-		Minecraft mc = Minecraft.getInstance();
-		if (player != mc.player || !ClientUtil.isFirstPerson(player)) {
-			return;
+		long now = System.nanoTime();
+		if (this.lastBodyAlignmentTimeNs == 0L) {
+			this.lastBodyAlignmentTimeNs = now;
 		}
 
+		float deltaSeconds = (now - this.lastBodyAlignmentTimeNs) / 1_000_000_000F;
+		this.lastBodyAlignmentTimeNs = now;
+		float stiffness = 14.0F;
+		float alpha = 1.0F - (float)Math.exp(-stiffness * deltaSeconds);
 		float headYaw = player.getYHeadRot();
-		float bodyYaw = player.yBodyRot;
-		float deltaYaw = Mth.wrapDegrees(headYaw - bodyYaw);
-		float smoothingFactor = 0.35F;
-		float newBodyYaw = bodyYaw + deltaYaw * smoothingFactor;
-		player.yBodyRot = newBodyYaw;
-		player.yBodyRotO = newBodyYaw;
+		this.alignedBodyYaw = Mth.rotLerp(alpha, this.alignedBodyYaw, headYaw);
+		player.yBodyRot = this.alignedBodyYaw;
+		player.yBodyRotO = this.alignedBodyYaw;
+	}
+
+	private void updateBodyAlignment(Player player) {
+		if (player == null || player != Minecraft.getInstance().player) {
+			this.bodyAlignmentActive = false;
+			return;
+		}
+
+		ItemStack itemStack = player.getMainHandItem();
+		boolean shouldAlign =
+			itemStack != null && !itemStack.isEmpty() && itemStack.getItem() instanceof GunItem &&
+			ClientUtil.isFirstPerson(player);
+		if (!shouldAlign) {
+			this.bodyAlignmentActive = false;
+			this.lastBodyAlignmentTimeNs = 0L;
+			return;
+		}
+
+		if (!this.bodyAlignmentActive) {
+			this.alignedBodyYaw = player.yBodyRot;
+			this.lastBodyAlignmentTimeNs = System.nanoTime();
+			this.bodyAlignmentActive = true;
+		}
 	}
 
 	@SubscribeEvent
