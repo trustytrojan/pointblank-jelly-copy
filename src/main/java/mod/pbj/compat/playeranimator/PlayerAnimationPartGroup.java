@@ -7,6 +7,7 @@ import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import mod.pbj.compat.firstperson.FirstPersonModelCompat;
 import mod.pbj.item.GunItem;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -55,8 +56,13 @@ public enum PlayerAnimationPartGroup {
 		Minecraft mc = Minecraft.getInstance();
 		Player mainPlayer = ClientUtils.getClientPlayer();
 
-		if (player == mainPlayer && mc.options.getCameraType() != CameraType.FIRST_PERSON && mc.screen == null &&
-			mainPlayer.getMainHandItem().getItem() instanceof GunItem && ROTATED_PARTS.contains(partName)) {
+		boolean isFirstPersonCamera = mc.options.getCameraType() == CameraType.FIRST_PERSON;
+		boolean isFirstPersonBodyRendering =
+			isFirstPersonCamera && FirstPersonModelCompat.getInstance().isRenderingFirstPersonBody();
+
+		if (player == mainPlayer && mc.screen == null &&
+			mainPlayer.getMainHandItem().getItem() instanceof GunItem && ROTATED_PARTS.contains(partName) &&
+			(!isFirstPersonCamera || isFirstPersonBodyRendering)) {
 			float partialTicks = mc.getPartialTick();
 			float pitch = player.getViewXRot(partialTicks) * ((float)Math.PI / 180F);
 

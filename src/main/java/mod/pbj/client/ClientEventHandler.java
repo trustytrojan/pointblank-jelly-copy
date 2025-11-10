@@ -656,6 +656,26 @@ public class ClientEventHandler {
 
 	private void handlePlayerFirstPersonMovement(Player player, ItemStack itemStack) {
 		this.firstPersonWalkingAnimationHandler.handlePlayerFirstPersonMovement(player, itemStack);
+		this.alignBodyWithCamera(player, itemStack);
+	}
+
+	private void alignBodyWithCamera(Player player, ItemStack itemStack) {
+		if (itemStack == null || !(itemStack.getItem() instanceof GunItem) || player == null) {
+			return;
+		}
+
+		Minecraft mc = Minecraft.getInstance();
+		if (player != mc.player || !ClientUtil.isFirstPerson(player)) {
+			return;
+		}
+
+		float headYaw = player.getYHeadRot();
+		float bodyYaw = player.yBodyRot;
+		float deltaYaw = Mth.wrapDegrees(headYaw - bodyYaw);
+		float smoothingFactor = 0.35F;
+		float newBodyYaw = bodyYaw + deltaYaw * smoothingFactor;
+		player.yBodyRot = newBodyYaw;
+		player.yBodyRotO = newBodyYaw;
 	}
 
 	@SubscribeEvent

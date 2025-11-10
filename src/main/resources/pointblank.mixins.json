@@ -11,12 +11,13 @@
                    "StructureTemplatePoolMixin"
                ],
     "client":  [
-                   "AnimatableManagerAccessor",
-                   "AnimationControllerAccessor",
-                   "BakedModelMixin",
-                   "GameRendererAccessorMixin",
-                   "GameRendererMixin",
-                   "ItemInHandRendererMixin",
+		"AnimatableManagerAccessor",
+		"AnimationControllerAccessor",
+		"BakedModelMixin",
+		"AbstractContainerScreenMixin",
+		"GameRendererAccessorMixin",
+		"GameRendererMixin",
+		"ItemInHandRendererMixin",
                    "MinecraftAccessorMixin",
                    "MouseHandlerMixin",
                    "PostPassMixin"
