@@ -15,6 +15,7 @@
       "AUTOMATIC"
     ],
     "fireSound": "ak12",
+    "reloadSound": "reload",
     "animationType": "rifle",
   
     "defaultAttachments": [
@@ -35,6 +36,7 @@
     "shakeRecoilAmplitude": 0.35,
     "shakeRecoilSpeed": 2.0,
     "viewRecoilAmplitude": 2.0,
+    "reloadCooldownDuration": 2450,
   
     "drawAnimations": [
       {
