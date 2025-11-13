@@ -121,6 +121,8 @@ public class ClientEventHandler {
 	private boolean bodyAlignmentActive;
 	private float alignedBodyYaw;
 	private long lastBodyAlignmentTimeNs;
+	private float previousHeadYaw;
+	private float smoothedBodyRotationVelocity = 0.0F;
 	private final InertiaController scopeInertiaController = new InertiaController(0.06, 0.2, 0.1);
 	private final InertiaController inertiaController = new InertiaController(0.01, 0.1, 1.2217305F);
 	public static InertiaController reticleInertiaController = new InertiaController(0.005, 0.05, 1.0F);
@@ -669,19 +671,85 @@ public class ClientEventHandler {
 			return;
 		}
 
-		long now = System.nanoTime();
-		if (this.lastBodyAlignmentTimeNs == 0L) {
-			this.lastBodyAlignmentTimeNs = now;
-		}
+		try {
+			long now = System.nanoTime();
+			if (this.lastBodyAlignmentTimeNs == 0L) {
+				this.lastBodyAlignmentTimeNs = now;
+				this.previousHeadYaw = player.getYHeadRot();
+				this.alignedBodyYaw = player.getYHeadRot();
+				this.smoothedBodyRotationVelocity = 0.0F;
+				return;
+			}
 
-		float deltaSeconds = (now - this.lastBodyAlignmentTimeNs) / 1_000_000_000F;
-		this.lastBodyAlignmentTimeNs = now;
-		float stiffness = 14.0F;
-		float alpha = 1.0F - (float)Math.exp(-stiffness * deltaSeconds);
-		float headYaw = player.getYHeadRot();
-		this.alignedBodyYaw = Mth.rotLerp(alpha, this.alignedBodyYaw, headYaw);
-		player.yBodyRot = this.alignedBodyYaw;
-		player.yBodyRotO = this.alignedBodyYaw;
+			// Calcular delta time para ser independente da taxa de frames
+			float deltaSeconds = (now - this.lastBodyAlignmentTimeNs) / 1_000_000_000F;
+			this.lastBodyAlignmentTimeNs = now;
+			
+			// Evitar saltos se o delta time for muito grande (ex: alt-tab)
+			if (deltaSeconds > 0.1F) {
+				deltaSeconds = 0.1F;
+			}
+			
+			if (deltaSeconds < 0.0001F) {
+				return; // Evitar divisão por zero
+			}
+
+			float headYaw = player.getYHeadRot();
+			
+			// Validar valores antes de calcular
+			if (!Float.isFinite(headYaw) || !Float.isFinite(this.previousHeadYaw)) {
+				this.previousHeadYaw = headYaw;
+				this.alignedBodyYaw = headYaw;
+				return;
+			}
+			
+			// Calcular a velocidade instantânea da cabeça (graus por segundo)
+			float headRotationDelta = Mth.degreesDifference(this.previousHeadYaw, headYaw);
+			float instantHeadVelocity = headRotationDelta / deltaSeconds;
+			this.previousHeadYaw = headYaw;
+			
+			// Validar velocidade
+			if (!Float.isFinite(instantHeadVelocity)) {
+				instantHeadVelocity = 0.0F;
+			}
+			
+			// Suavizar a velocidade usando um filtro exponencial
+			// Isso remove jitter mantendo resposta rápida
+			float velocitySmoothing = 35.0F; // Maior = mais suave, menor = mais responsivo
+			float velocityAlpha = 1.0F - (float)Math.exp(-velocitySmoothing * deltaSeconds);
+			this.smoothedBodyRotationVelocity = Mth.lerp(velocityAlpha, this.smoothedBodyRotationVelocity, instantHeadVelocity);
+
+			// Validar velocidade suavizada
+			if (!Float.isFinite(this.smoothedBodyRotationVelocity)) {
+				this.smoothedBodyRotationVelocity = 0.0F;
+			}
+
+			float predictedYaw = Mth.wrapDegrees(this.alignedBodyYaw + this.smoothedBodyRotationVelocity * deltaSeconds);
+			float error = Mth.degreesDifference(predictedYaw, headYaw);
+			boolean velocityFlip = Math.signum(this.smoothedBodyRotationVelocity) != Math.signum(instantHeadVelocity) && Math.abs(instantHeadVelocity) > 180.0F;
+			boolean excessiveError = Math.abs(error) > 40.0F;
+			if (velocityFlip || excessiveError) {
+				this.alignedBodyYaw = headYaw;
+				this.smoothedBodyRotationVelocity = instantHeadVelocity;
+			} else {
+				this.alignedBodyYaw = predictedYaw;
+				float correctionStrength = 8.0F;
+				float correctionAlpha = 1.0F - (float)Math.exp(-correctionStrength * deltaSeconds);
+				this.alignedBodyYaw = Mth.rotLerp(correctionAlpha, this.alignedBodyYaw, headYaw);
+			}
+			
+			// Validar resultado final
+			if (!Float.isFinite(this.alignedBodyYaw)) {
+				this.alignedBodyYaw = headYaw;
+			}
+			
+			player.yBodyRot = this.alignedBodyYaw;
+			player.yBodyRotO = this.alignedBodyYaw;
+		} catch (Exception e) {
+			// Em caso de erro, desativa o sistema de alinhamento
+			LOGGER.error("Error in body alignment system, disabling", e);
+			this.bodyAlignmentActive = false;
+		}
 	}
 
 	private void updateBodyAlignment(Player player) {
@@ -697,12 +765,15 @@ public class ClientEventHandler {
 		if (!shouldAlign) {
 			this.bodyAlignmentActive = false;
 			this.lastBodyAlignmentTimeNs = 0L;
+			this.smoothedBodyRotationVelocity = 0.0F;
 			return;
 		}
 
 		if (!this.bodyAlignmentActive) {
 			this.alignedBodyYaw = player.yBodyRot;
+			this.previousHeadYaw = player.getYHeadRot();
 			this.lastBodyAlignmentTimeNs = System.nanoTime();
+			this.smoothedBodyRotationVelocity = 0.0F;
 			this.bodyAlignmentActive = true;
 		}
 	}
