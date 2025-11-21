@@ -98,6 +98,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
@@ -117,6 +118,8 @@ public class ClientEventHandler {
 	public static final Lazy<KeyMapping> SCOPE_SWITCH_KEY =
 		Lazy.of(() -> new KeyMapping("key.pointblack.scope_switch", Type.KEYSYM, 86, "key.categories.pointblank"));
 	private static final ReentrantLock mainLoopLock = new ReentrantLock();
+	private static final long STATE_TICK_INTERVAL_NS = TimeUnit.MILLISECONDS.toNanos(5L);
+	private static final int MAX_STATE_TICKS_PER_FRAME = 4; // Prevents long catch-up loops on frame hitches
 	private static ClientEventHandler INSTANCE = null;
 	private boolean bodyAlignmentActive;
 	private float alignedBodyYaw;
@@ -132,6 +135,7 @@ public class ClientEventHandler {
 		new ViewShakeAnimationController2(0.15, 0.3, 1.0F, 0.01, 500L);
 	private int currentInventorySlot;
 	private int previousInventorySlot;
+	private long nextGunStateTickTimeNs;
 	private boolean inventorySlotChanged;
 	private boolean currentSlotHasGun;
 	private boolean currentSlotHasGunChanged;
@@ -161,18 +165,11 @@ public class ClientEventHandler {
 		new FirstPersonWalkingAnimationHandler();
 
 	public ClientEventHandler() {
-		startTicker();
 		INSTANCE = this;
 	}
 
-    public static ClientEventHandler getInstance() {
-        return INSTANCE;
-    }
-
-    private void startTicker() {
-		GunStateTicker gunStateTicker = new GunStateTicker(this);
-		Runtime.getRuntime().addShutdownHook(new Thread(gunStateTicker::shutdown));
-		gunStateTicker.start();
+	public static ClientEventHandler getInstance() {
+		return INSTANCE;
 	}
 
 	@SubscribeEvent
@@ -197,6 +194,7 @@ public class ClientEventHandler {
 		Player player = ClientUtils.getClientPlayer();
 		if (event.phase == Phase.START) {
 			mainLoopLock.lock();
+			this.updateGunStateTicker(player);
 			if (player != null) {
 				GunClientState state = GunClientState.getMainHeldState();
 				if (state != null) {
@@ -1140,11 +1138,45 @@ public class ClientEventHandler {
 		if (player != null) {
 			GunClientState state = GunClientState.getMainHeldState();
 			if (state != null) {
-				state.stateTick(player, player.getMainHandItem(), true);
-				this.scopeInertiaController.onUpdateState(player, state);
-				reticleInertiaController.onUpdateState(player, state);
-				this.inertiaController.onUpdateState(player, state);
+				this.tickMainHeldGun(player, state);
 			}
+		}
+	}
+
+	private void tickMainHeldGun(Player player, GunClientState state) {
+		state.stateTick(player, player.getMainHandItem(), true);
+		this.scopeInertiaController.onUpdateState(player, state);
+		reticleInertiaController.onUpdateState(player, state);
+		this.inertiaController.onUpdateState(player, state);
+	}
+
+	private void updateGunStateTicker(Player player) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.isPaused() || player == null) {
+			this.nextGunStateTickTimeNs = 0L;
+			return;
+		}
+
+		GunClientState state = GunClientState.getMainHeldState();
+		if (state == null) {
+			this.nextGunStateTickTimeNs = 0L;
+			return;
+		}
+
+		long now = System.nanoTime();
+		if (this.nextGunStateTickTimeNs == 0L) {
+			this.nextGunStateTickTimeNs = now;
+		}
+
+		int ticksThisFrame = 0;
+		while (now >= this.nextGunStateTickTimeNs && ticksThisFrame < MAX_STATE_TICKS_PER_FRAME) {
+			this.tickMainHeldGun(player, state);
+			this.nextGunStateTickTimeNs += STATE_TICK_INTERVAL_NS;
+			++ticksThisFrame;
+		}
+
+		if (ticksThisFrame == MAX_STATE_TICKS_PER_FRAME) {
+			this.nextGunStateTickTimeNs = now;
 		}
 	}
 

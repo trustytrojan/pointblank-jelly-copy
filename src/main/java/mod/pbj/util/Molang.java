@@ -17,19 +17,32 @@ public final class Molang {
     public static final String HEADROTY = "pbj.headroty";
     public static final String CRAWLING = "pbj.crawl";
     public static final String CROUCHING = "pbj.crouch";
+    private static volatile boolean initialized = false;
 
     public static void init() {
-        MolangParser.INSTANCE.register(new LazyVariable(AMMO, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(FIREMODE, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(FIRETICKS, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(TOTALSHOTS, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(AIMING, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(HEADBOB, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(HEADROTX, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(HEADROTY, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(CROUCHING, 0));
-        MolangParser.INSTANCE.register(new LazyVariable(CRAWLING, 0));
-        MolangParser.INSTANCE.functions.put("pbj.e_inoutquart", MolangFunctions.InOutQuart.class);
+        if (initialized) {
+            return;
+        }
+
+        synchronized (Molang.class) {
+            if (initialized) {
+                return;
+            }
+
+            MolangParser parser = MolangParser.INSTANCE;
+            parser.register(new LazyVariable(AMMO, 0));
+            parser.register(new LazyVariable(FIREMODE, 0));
+            parser.register(new LazyVariable(FIRETICKS, 0));
+            parser.register(new LazyVariable(TOTALSHOTS, 0));
+            parser.register(new LazyVariable(AIMING, 0));
+            parser.register(new LazyVariable(HEADBOB, 0));
+            parser.register(new LazyVariable(HEADROTX, 0));
+            parser.register(new LazyVariable(HEADROTY, 0));
+            parser.register(new LazyVariable(CROUCHING, 0));
+            parser.register(new LazyVariable(CRAWLING, 0));
+            parser.functions.put("pbj.e_inoutquart", MolangFunctions.InOutQuart.class);
+            initialized = true;
+        }
     }
 
     public static class MolangFunctions {

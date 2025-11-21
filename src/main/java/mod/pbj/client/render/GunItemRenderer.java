@@ -1,6 +1,7 @@
 package mod.pbj.client.render;
 
 import com.google.common.base.Objects;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -51,6 +52,7 @@ import net.minecraftforge.client.model.SeparateTransformsModel;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.joml.*;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.*;
@@ -78,6 +80,9 @@ public class GunItemRenderer
 	public static final String BONE_CAMERA = "_camera_";
 	public static final float DEFAULT_MAX_ANGULAR_RETICLE_OFFSET = Mth.cos(0.08726646F);
 	public static final float DEFAULT_MAX_ANGULAR_RETICLE_OFFSET_NOT_AIMED = Mth.cos(0.034906585F);
+	private static boolean stencilBufferReady;
+	private static int stencilBufferWidth = -1;
+	private static int stencilBufferHeight = -1;
 	private GunClientState gunClientState;
 	private boolean hasScopeOverlay;
 	private ItemTransforms transforms;
@@ -172,19 +177,9 @@ public class GunItemRenderer
 			if (!(mc.screen instanceof AttachmentManagerScreen) || itemDisplayContext == ItemDisplayContext.GROUND) {
 				Player player = this.getPlayer(itemDisplayContext);
 				if (player != null) {
-					Minecraft.getInstance().getMainRenderTarget().enableStencil();
-					int depthTextureId = GL30.glGetFramebufferAttachmentParameteri(36160, 36096, 36049);
-					int stencilTextureId = GL30.glGetFramebufferAttachmentParameteri(36160, 36128, 36048);
-					if (depthTextureId != 0 && stencilTextureId == 0) {
-						GL30.glBindTexture(3553, depthTextureId);
-						int dataType = GL30.glGetTexLevelParameteri(3553, 0, 35862);
-						if (dataType == 35863) {
-							int width = GL30.glGetTexLevelParameteri(3553, 0, 4096);
-							int height = GL30.glGetTexLevelParameteri(3553, 0, 4097);
-							GlStateManager._texImage2D(3553, 0, 35056, width, height, 0, 34041, 34042, null);
-							GlStateManager._glFramebufferTexture2D(36160, 33306, 3553, depthTextureId, 0);
-						}
-					}
+					RenderTarget renderTarget = Minecraft.getInstance().getMainRenderTarget();
+					renderTarget.enableStencil();
+					ensureStencilBuffer(renderTarget);
 
 					MultiBufferSource wrappedBufferSource =
 						RenderTypeProvider.getInstance().wrapBufferSource(bufferSource);
@@ -230,6 +225,55 @@ public class GunItemRenderer
 			runnablePass.run();
 		} finally {
 			RenderPass.pop();
+		}
+	}
+
+	private static void ensureStencilBuffer(RenderTarget renderTarget) {
+		if (renderTarget == null) {
+			return;
+		}
+
+		int width = renderTarget.width;
+		int height = renderTarget.height;
+		if (stencilBufferReady && stencilBufferWidth == width && stencilBufferHeight == height) {
+			return;
+		}
+
+		boolean attached = false;
+		int depthTextureId = GL30.glGetFramebufferAttachmentParameteri(
+			GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+		int stencilTextureId = GL30.glGetFramebufferAttachmentParameteri(
+			GL30.GL_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+		if (depthTextureId != 0 && stencilTextureId == 0) {
+			GL30.glBindTexture(GL11.GL_TEXTURE_2D, depthTextureId);
+			int depthType = GL30.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL30.GL_TEXTURE_DEPTH_TYPE);
+			if (depthType == 35863) {
+				int texWidth = GL30.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+				int texHeight = GL30.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+				GlStateManager._texImage2D(
+					GL11.GL_TEXTURE_2D,
+					0,
+					GL30.GL_DEPTH24_STENCIL8,
+					texWidth,
+					texHeight,
+					0,
+					GL30.GL_DEPTH_STENCIL,
+					GL30.GL_UNSIGNED_INT_24_8,
+					null);
+				GlStateManager._glFramebufferTexture2D(
+					GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTextureId, 0);
+				attached = true;
+			}
+		}
+
+		if (attached) {
+			stencilBufferReady = true;
+			stencilBufferWidth = width;
+			stencilBufferHeight = height;
+		} else {
+			stencilBufferReady = false;
+			stencilBufferWidth = -1;
+			stencilBufferHeight = -1;
 		}
 	}
 
