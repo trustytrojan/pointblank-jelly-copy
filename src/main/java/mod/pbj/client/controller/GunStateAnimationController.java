@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import mod.pbj.client.GunClientState;
 import mod.pbj.client.GunStateListener;
+import mod.pbj.compat.realcamera.RealCameraCompat;
 import mod.pbj.feature.ConditionContext;
 import mod.pbj.item.GunItem;
 import mod.pbj.util.ClientUtil;
@@ -78,10 +79,13 @@ public class GunStateAnimationController extends AnimationController<GunItem> im
 			}
 
 			ItemDisplayContext perspective = state.getData(DataTickets.ITEM_RENDER_PERSPECTIVE);
+			RealCameraCompat realCameraCompat = RealCameraCompat.getInstance();
+			boolean realCameraRendering = realCameraCompat != null && realCameraCompat.isRealCameraRendering();
 			// Check for first-person using both ItemDisplayContext and ClientUtil for RealCamera compatibility
 			boolean isFirstPerson = (perspective == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) || 
 									(perspective == ItemDisplayContext.FIRST_PERSON_LEFT_HAND) || 
-									ClientUtil.isFirstPerson();
+									ClientUtil.isFirstPerson() ||
+									realCameraRendering;
 			if (!isFirstPerson) {
 				return PlayState.STOP;
 			} else {

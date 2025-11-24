@@ -9,6 +9,15 @@ import net.minecraft.world.entity.player.Player;
 public class ClientUtil {
 	public ClientUtil() {}
 
+	private static boolean isFirstPersonRealCamera(LivingEntity livingEntity, Minecraft mc) {
+		RealCameraCompat realCameraCompat = RealCameraCompat.getInstance();
+		if (realCameraCompat != null && livingEntity == mc.player) {
+			return realCameraCompat.isFirstPersonWithRealCamera(livingEntity) || realCameraCompat.isRealCameraRendering();
+		}
+
+		return false;
+	}
+
 	public static Player getClientPlayer() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.player;
@@ -22,14 +31,9 @@ public class ClientUtil {
 		if (vanillaFirstPerson) {
 			return true;
 		}
-		
-		// Check RealCamera compatibility
-		RealCameraCompat realCameraCompat = RealCameraCompat.getInstance();
-		if (realCameraCompat != null) {
-			return realCameraCompat.isFirstPersonWithRealCamera(livingEntity);
-		}
-		
-		return vanillaFirstPerson;
+
+		// Check RealCamera compatibility (covers its extra render pass)
+		return isFirstPersonRealCamera(livingEntity, mc);
 	}
 
 	public static boolean isFirstPerson() {
@@ -42,11 +46,6 @@ public class ClientUtil {
 		}
 		
 		// Check RealCamera compatibility
-		RealCameraCompat realCameraCompat = RealCameraCompat.getInstance();
-		if (realCameraCompat != null && mc.player != null) {
-			return realCameraCompat.isFirstPersonWithRealCamera(mc.player);
-		}
-		
-		return vanillaFirstPerson;
+		return mc.player != null && isFirstPersonRealCamera(mc.player, mc);
 	}
 }

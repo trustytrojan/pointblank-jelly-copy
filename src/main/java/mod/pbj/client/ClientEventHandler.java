@@ -125,7 +125,6 @@ public class ClientEventHandler {
 	private float alignedBodyYaw;
 	private long lastBodyAlignmentTimeNs;
 	private float previousHeadYaw;
-	private float smoothedBodyRotationVelocity = 0.0F;
 	private final InertiaController scopeInertiaController = new InertiaController(0.06, 0.2, 0.1);
 	private final InertiaController inertiaController = new InertiaController(0.01, 0.1, 1.2217305F);
 	public static InertiaController reticleInertiaController = new InertiaController(0.005, 0.05, 1.0F);
@@ -675,14 +674,13 @@ public class ClientEventHandler {
 				this.lastBodyAlignmentTimeNs = now;
 				this.previousHeadYaw = player.getYHeadRot();
 				this.alignedBodyYaw = player.getYHeadRot();
-				this.smoothedBodyRotationVelocity = 0.0F;
 				return;
 			}
 
 			// Calcular delta time para ser independente da taxa de frames
 			float deltaSeconds = (now - this.lastBodyAlignmentTimeNs) / 1_000_000_000F;
 			this.lastBodyAlignmentTimeNs = now;
-			
+
 			// Evitar saltos se o delta time for muito grande (ex: alt-tab)
 			if (deltaSeconds > 0.1F) {
 				deltaSeconds = 0.1F;
@@ -693,54 +691,41 @@ public class ClientEventHandler {
 			}
 
 			float headYaw = player.getYHeadRot();
-			
+
 			// Validar valores antes de calcular
-			if (!Float.isFinite(headYaw) || !Float.isFinite(this.previousHeadYaw)) {
-				this.previousHeadYaw = headYaw;
+			if (!Float.isFinite(headYaw)) {
 				this.alignedBodyYaw = headYaw;
+				this.previousHeadYaw = headYaw;
 				return;
 			}
-			
-			// Calcular a velocidade instantânea da cabeça (graus por segundo)
-			float headRotationDelta = Mth.degreesDifference(this.previousHeadYaw, headYaw);
-			float instantHeadVelocity = headRotationDelta / deltaSeconds;
-			this.previousHeadYaw = headYaw;
-			
-			// Validar velocidade
-			if (!Float.isFinite(instantHeadVelocity)) {
-				instantHeadVelocity = 0.0F;
-			}
-			
-			// Suavizar a velocidade usando um filtro exponencial
-			// Isso remove jitter mantendo resposta rápida
-			float velocitySmoothing = 35.0F; // Maior = mais suave, menor = mais responsivo
-			float velocityAlpha = 1.0F - (float)Math.exp(-velocitySmoothing * deltaSeconds);
-			this.smoothedBodyRotationVelocity = Mth.lerp(velocityAlpha, this.smoothedBodyRotationVelocity, instantHeadVelocity);
 
-			// Validar velocidade suavizada
-			if (!Float.isFinite(this.smoothedBodyRotationVelocity)) {
-				this.smoothedBodyRotationVelocity = 0.0F;
-			}
+			float error = Mth.degreesDifference(this.alignedBodyYaw, headYaw);
+			float absError = Math.abs(error);
 
-			float predictedYaw = Mth.wrapDegrees(this.alignedBodyYaw + this.smoothedBodyRotationVelocity * deltaSeconds);
-			float error = Mth.degreesDifference(predictedYaw, headYaw);
-			boolean velocityFlip = Math.signum(this.smoothedBodyRotationVelocity) != Math.signum(instantHeadVelocity) && Math.abs(instantHeadVelocity) > 180.0F;
-			boolean excessiveError = Math.abs(error) > 40.0F;
-			if (velocityFlip || excessiveError) {
+			// Zere jitter para micro ajustes
+			if (absError < 0.2F) {
 				this.alignedBodyYaw = headYaw;
-				this.smoothedBodyRotationVelocity = instantHeadVelocity;
 			} else {
-				this.alignedBodyYaw = predictedYaw;
-				float correctionStrength = 8.0F;
-				float correctionAlpha = 1.0F - (float)Math.exp(-correctionStrength * deltaSeconds);
-				this.alignedBodyYaw = Mth.rotLerp(correctionAlpha, this.alignedBodyYaw, headYaw);
+				// Acelere o corpo conforme o erro aumenta, mas sempre com suavização exponencial
+				float baseFollowSpeed = 35.0F; // resposta mínima mais colada
+				float errorGain = 0.12F;       // quanto o erro amplia a resposta
+				float followStrength = baseFollowSpeed + errorGain * absError;
+				float followAlpha = 1.0F - (float)Math.exp(-followStrength * deltaSeconds);
+				this.alignedBodyYaw = Mth.rotLerp(followAlpha, this.alignedBodyYaw, headYaw);
+
+				// Spins muito rápidos: acompanha instantaneamente para não aparecer o corpo
+				if (absError > 120.0F) {
+					this.alignedBodyYaw = headYaw;
+				} else {
+					// Se já ficou suficientemente próximo, finalize para evitar cauda lenta
+					float remaining = Math.abs(Mth.degreesDifference(this.alignedBodyYaw, headYaw));
+					if (remaining < 0.5F) {
+						this.alignedBodyYaw = headYaw;
+					}
+				}
 			}
-			
-			// Validar resultado final
-			if (!Float.isFinite(this.alignedBodyYaw)) {
-				this.alignedBodyYaw = headYaw;
-			}
-			
+
+			this.previousHeadYaw = headYaw;
 			player.yBodyRot = this.alignedBodyYaw;
 			player.yBodyRotO = this.alignedBodyYaw;
 		} catch (Exception e) {
@@ -763,7 +748,6 @@ public class ClientEventHandler {
 		if (!shouldAlign) {
 			this.bodyAlignmentActive = false;
 			this.lastBodyAlignmentTimeNs = 0L;
-			this.smoothedBodyRotationVelocity = 0.0F;
 			return;
 		}
 
@@ -771,7 +755,6 @@ public class ClientEventHandler {
 			this.alignedBodyYaw = player.yBodyRot;
 			this.previousHeadYaw = player.getYHeadRot();
 			this.lastBodyAlignmentTimeNs = System.nanoTime();
-			this.smoothedBodyRotationVelocity = 0.0F;
 			this.bodyAlignmentActive = true;
 		}
 	}

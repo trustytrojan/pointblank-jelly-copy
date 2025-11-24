@@ -49,6 +49,16 @@ public abstract sealed class RealCameraCompat permits RealCameraCompatImpl {
 	public abstract boolean isRealCameraActive();
 
 	/**
+	 * Checks if RealCamera is currently rendering the camera entity.
+	 * RealCamera renders the camera entity in an extra pass every frame; when this is
+	 * happening we should still consider the view as first-person to avoid resetting
+	 * animations mid-frame.
+	 *
+	 * @return true if RealCamera is rendering the camera entity in the current frame
+	 */
+	public abstract boolean isRealCameraRendering();
+
+	/**
 	 * Checks if the entity is in first person from RealCamera's perspective.
 	 * This combines the standard Minecraft first-person check with RealCamera-specific logic.
 	 * 

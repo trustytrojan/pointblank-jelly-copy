@@ -66,9 +66,10 @@ public enum PlayerAnimationPartGroup {
 			float partialTicks = mc.getPartialTick();
 			float pitch = player.getViewXRot(partialTicks) * ((float)Math.PI / 180F);
 
-			// Yaw com interpolação suave
-			float yawDelta =
-				Mth.rotLerp(partialTicks, player.yHeadRotO - player.yBodyRotO, player.yHeadRot - player.yBodyRot);
+			// Yaw alinhado à câmera, suavizado com interp da rotação absoluta para evitar jitter por deltas
+			float cameraYaw = player.getViewYRot(partialTicks);
+			float bodyYaw = Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot);
+			float yawDelta = Mth.wrapDegrees(cameraYaw - bodyYaw);
 			float yaw = -yawDelta * ((float)Math.PI / 180F); // Eixo Y invertido
 
 			if (partName.equals("body")) {
