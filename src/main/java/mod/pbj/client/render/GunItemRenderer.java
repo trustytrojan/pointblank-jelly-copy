@@ -194,9 +194,12 @@ public class GunItemRenderer
 							}
 
 							// Check if first person - use both ItemDisplayContext and ClientUtil for RealCamera compatibility
-							boolean isFirstPerson = (itemDisplayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ||
-													itemDisplayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) ||
-													ClientUtil.isFirstPerson(player);
+							boolean isFirstPersonContext = itemDisplayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ||
+														   itemDisplayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+							// Avoid forcing first-person transforms when we're rendering the paper doll (any GUI open)
+							boolean allowCameraDrivenFirstPerson = mc.screen == null;
+							boolean isFirstPerson =
+								isFirstPersonContext || (allowCameraDrivenFirstPerson && ClientUtil.isFirstPerson(player));
 							poseStack.pushPose();
 							GunItem gunItem = (GunItem)stack.getItem();
 							this.hasScopeOverlay = gunItem.getScopeOverlay() != null;
