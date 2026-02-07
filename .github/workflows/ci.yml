@@ -1,5 +1,6 @@
 name: Build project
 
+# trigger workflow
 on: [push, pull_request]
 
 jobs:
