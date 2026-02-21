@@ -4,6 +4,7 @@
 *.iml
 *.ipr
 *.iws
+*.sh
 
 # IntelliJ
 out/
