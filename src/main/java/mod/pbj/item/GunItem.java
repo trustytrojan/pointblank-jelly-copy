@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import mod.pbj.Config;
 import mod.pbj.Nameable;
+import mod.pbj.PbjCommand;
 import mod.pbj.attachment.Attachment;
 import mod.pbj.attachment.AttachmentCategory;
 import mod.pbj.attachment.AttachmentHost;
@@ -1386,10 +1387,28 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 	}
 
 	@OnlyIn(Dist.CLIENT)
+	private Vec3[] getClientFireSourceAndDirection(Player player, GunClientState gunClientState) {
+		GunStatePoseProvider gunStatePoseProvider = GunStatePoseProvider.getInstance();
+		Vec3[] pd = gunStatePoseProvider.getPositionAndDirection(gunClientState, PoseContext.FIRST_PERSON_MUZZLE_FLASH);
+		if (pd == null) {
+			pd = gunStatePoseProvider.getPositionAndDirection(gunClientState, PoseContext.FIRST_PERSON_MUZZLE_FLASH);
+		}
+
+		if (pd != null && pd[0] != null && pd[1] != null) {
+			return new Vec3[]{pd[0], pd[1].normalize()};
+		}
+
+		// fallback (existing behavior)
+		LOGGER.info("Failed to get gun pose, using player head instead");
+		Vec3 dir = player.getViewVector(0.0F).normalize();
+		Vec3 start = player.getEyePosition().add(dir.scale(2.0F));
+		return new Vec3[]{start, dir};
+	}
+
+	@OnlyIn(Dist.CLIENT)
 	public void
 	requestFireFromServer(GunClientState gunClientState, Player player, ItemStack itemStack, Entity targetEntity) {
 		int activeSlot = player.getInventory().selected;
-		LOGGER.debug("{} requesting fire from server", System.currentTimeMillis() % 100000L);
 		SoundFeature.playFireSound(player, itemStack);
 		Pair<Integer, Double> pcs = FireModeFeature.getPelletCountAndSpread(player, gunClientState, itemStack);
 		int shotCount = pcs.getFirst() > 0 ? pcs.getFirst() : 1;
@@ -1399,25 +1418,13 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 			return;
 		AmmoItem projectileItem = this.getFirstCompatibleProjectile(itemStack, fireModeInstance);
 
-		if (projectileItem != null) {
-			GunStatePoseProvider gunStatePoseProvider = GunStatePoseProvider.getInstance();
-			Vec3[] pd = gunStatePoseProvider.getPositionAndDirection(gunClientState, PoseContext.FIRST_PERSON_MUZZLE);
-			if (pd == null) {
-				pd =
-					gunStatePoseProvider.getPositionAndDirection(gunClientState, PoseContext.FIRST_PERSON_MUZZLE_FLASH);
-			}
+		final var sd = getClientFireSourceAndDirection(player, gunClientState);
+		final Vec3 startPos = sd[0], direction = sd[1];
 
-			Vec3 startPos;
-			Vec3 direction;
-			if (pd != null) {
-				startPos = pd[0];
-				direction = pd[1];
-			} else {
-				startPos = player.getEyePosition();
-				direction = player.getViewVector(0.0F);
-				startPos = startPos.add(direction.normalize().multiply(2.0F, 2.0F, 2.0F));
-			}
-			Network.networkChannel.sendToServer(new ProjectileFireRequestPacket(
+		final GunStateRequestPacket requestPacket;
+
+		if (projectileItem != null) {
+			requestPacket = new ProjectileFireRequestPacket(
 				fireModeInstance,
 				getItemStackId(itemStack),
 				activeSlot,
@@ -1429,16 +1436,26 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 				direction.y,
 				direction.z,
 				targetEntity != null ? targetEntity.getId() : -1,
-				requestSeed));
+				requestSeed);
 		} else {
 			double adjustedInaccuracy = this.adjustInaccuracy(player, itemStack, gunClientState.isAiming());
 			long itemSeed = getOrAssignRandomSeed(itemStack);
 			long xorSeed = itemSeed ^ requestSeed;
-			this.acquireHitScan(player, itemStack, gunClientState, shotCount, xorSeed, adjustedInaccuracy);
-			Network.networkChannel.sendToServer(new HitScanFireRequestPacket(
-				fireModeInstance, getItemStackId(itemStack), activeSlot, gunClientState.isAiming(), requestSeed));
-			LOGGER.debug("{} sent fire request to server", System.currentTimeMillis() % 100000L);
+			// this is for any client-side listeners waiting for a hitscan event
+			this.acquireHitScan(player, itemStack, gunClientState, shotCount, xorSeed, adjustedInaccuracy, startPos, direction);
+			requestPacket = new HitScanFireRequestPacket(
+				fireModeInstance,
+				getItemStackId(itemStack),
+				activeSlot,
+				gunClientState.isAiming(),
+				requestSeed,
+				startPos,
+				direction
+			);
 		}
+
+		Network.networkChannel.sendToServer(requestPacket);
+		LOGGER.debug("[requestFireFromServer] Sent {} to server", requestPacket.getClass().getSimpleName());
 	}
 
 	private void acquireHitScan(
@@ -1447,22 +1464,25 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		@NotNull GunClientState gunClientState,
 		int shotCount,
 		long seed,
-		double adjustedInaccuracy) {
+		double adjustedInaccuracy,
+		Vec3 startPos,
+		Vec3 direction) {
+
 		if (shotCount <= 1) {
 			double maxDistance = this.getMaxClientShootingDistance(itemStack, gunClientState);
 
 			for (HitResult hitResult : HitScan.getObjectsInCrosshair(
-					 player,
-					 player.getEyePosition(),
-					 player.getViewVector(0.0F),
-					 1.0F,
-					 maxDistance,
-					 shotCount,
-					 adjustedInaccuracy,
-					 seed,
-					 this.getDestroyBlockByHitScanPredicate(),
-					 this.getPassThroughBlocksByHitScanPredicate(),
-					 new ArrayList<>())) {
+				player,
+				startPos,
+				direction,
+				1.0F,
+				maxDistance,
+				shotCount,
+				adjustedInaccuracy,
+				seed,
+				this.getDestroyBlockByHitScanPredicate(),
+				this.getPassThroughBlocksByHitScanPredicate(),
+				new ArrayList<>())) {
 				gunClientState.acquireHitScan(player, itemStack, hitResult);
 			}
 		}
@@ -1634,7 +1654,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 			if (itemStack != null && !isOffhand && itemStack.getItem() instanceof GunItem) {
 				int ammo = 0;
 				if ((ammo = getAmmo(itemStack, fireModeInstance)) > 0) {
-					LOGGER.debug("Received client projectile file request");
+					LOGGER.debug("Handling projectile file request");
 					Entity targetEntity = null;
 					if (targetEntityId >= 0) {
 						targetEntity = MiscUtil.getLevel(player).getEntity(targetEntityId);
@@ -1664,6 +1684,7 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 
 						SoundFeature.playFireSound(player, itemStack);
 						MiscUtil.getLevel(player).addFreshEntity((Entity)projectile);
+						LOGGER.debug("Fired projectile");
 					} else {
 						LOGGER.debug("Did not fire projectile");
 					}
@@ -1706,6 +1727,10 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		}
 	}
 
+	/**
+	 * NOTE: The name is just a leftover from VPB.
+	 * All bullets in PBJ are now projectiles: the same as vanilla arrows.
+	 */
 	public void handleClientHitScanFireRequest(
 		ServerPlayer player,
 		FireModeInstance fireModeInstance,
@@ -1713,9 +1738,11 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 		int slotIndex,
 		int correlationId,
 		boolean isAiming,
-		long requestSeed) {
+		long requestSeed,
+		Vec3 spawnPos,
+		Vec3 spawnDir) {
 		try {
-			LOGGER.debug("{} handling client fire request", System.currentTimeMillis() % 100000L);
+			LOGGER.debug("Handling client HitScanFireRequest");
 			ItemStack itemStack = player.getInventory().getItem(slotIndex);
 			AmmoItem projectileItem = this.getFirstCompatibleProjectile(itemStack, fireModeInstance);
 			if (projectileItem != null) {
@@ -1734,7 +1761,6 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 				return;
 			}
 
-			List<HitResult> hitResults = new ArrayList<>();
 			int ammo = 0;
 			if ((ammo = getAmmo(itemStack, fireModeInstance)) > 0) {
 				if (this.getMaxAmmoCapacity(itemStack, fireModeInstance) < Integer.MAX_VALUE) {
@@ -1745,12 +1771,6 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 				Pair<Integer, Double> pcs = FireModeFeature.getPelletCountAndSpread(player, null, itemStack);
 				int shotCount = pcs.getFirst() > 0 ? pcs.getFirst() : 1;
 				double adjustedInaccuracy = this.adjustInaccuracy(player, itemStack, isAiming);
-				long xorSeed = getOrAssignRandomSeed(itemStack) ^ requestSeed;
-				Vec3 eyePos = player.getEyePosition();
-				Vec3 lookVec = player.getViewVector(0.0F);
-				ServerLevel level = (ServerLevel)MiscUtil.getLevel(player);
-				double maxHitScanDistance = this.getMaxServerShootingDistance(itemStack, isAiming, level);
-				List<BlockPos> blockPosToDestroy = new ArrayList<>();
 
 				// PBJ code to fire projectile bullets instead of hitscan
 				BulletData modifiedBulletData = this.bulletData;
@@ -1786,27 +1806,45 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 								adjustedInaccuracy,
 								modifiedBulletData.inaccuracy());
 					}
-					ProjectileBulletEntity bullet;
 					float damage = mod.pbj.feature.DamageOverrideFeature.apply(itemStack, fireModeInstance.getDamage());
-					bullet = new ProjectileBulletEntity(
-							player,
-							player.level(),
-							damage,
-							speed,
-							shotCount,
-							fireModeInstance.getMaxShootingDistance(),
-							fireModeInstance.getHeadshotMultiplier(),
-							itemStack,
-							correlationId);
-					bullet.setOwner(player);
+
+					final var bullet = new ProjectileBulletEntity(
+						player,
+						player.level(),
+						damage,
+						speed,
+						shotCount,
+						fireModeInstance.getMaxShootingDistance(),
+						fireModeInstance.getHeadshotMultiplier(),
+						itemStack,
+						correlationId);
 					bullet.setBulletGravity(modifiedBulletData.gravity());
-					bullet.shootFromRotation(
+
+					final var speedMultiplier = (float)PbjCommand.get("speedMultiplier", 1.0);
+					final var fireFromMuzzle = PbjCommand.getBoolean("fireFromMuzzle", true);
+					final var inaccuracy = (float)adjustedInaccuracy * modifiedBulletData.inaccuracy();
+
+					if (fireFromMuzzle) {
+						bullet.setPos(spawnPos);
+						bullet.initPos = spawnPos;
+						bullet.shoot(
+							(float)spawnDir.x,
+							(float)spawnDir.y,
+							(float)spawnDir.z,
+							speed * speedMultiplier,
+							inaccuracy);
+					} else /* fire from player head */ {
+						// the x,y,z parameters are ANGLES in DEGREES, NOT components of a direction vector
+						bullet.shootFromRotation(
 							bullet,
 							player.getXRot(),
 							player.getYRot(),
 							0.0F,
-							speed * 0.5f,
-							(float)adjustedInaccuracy * modifiedBulletData.inaccuracy());
+							speed * 0.5f, // halve it here because shootFromRotation() adds getDeltaMovement() to itself
+							inaccuracy);
+					}
+
+					LOGGER.info("Shot ProjectileBulletEntity with pos={} dir={}", spawnPos, spawnDir);
 
 					if (LOGGER.isDebugEnabled()) {
 						Vec3 delta = bullet.getDeltaMovement();
@@ -1818,14 +1856,8 @@ public class GunItem extends HurtingItem implements ScriptHolder, Craftable, Att
 								speed,
 								speed * 0.5f);
 					}
+
 					player.level().addFreshEntity(bullet);
-				}
-				LOGGER.debug("{} obtained hit results", System.currentTimeMillis() % 100000L);
-				for (HitResult hitResult : hitResults) {
-					this.hitScanTarget(
-						player, itemStack, slotIndex, correlationId, hitResult, maxHitScanDistance, blockPosToDestroy);
-					if (hasFunction("postFire"))
-						invokeFunction("postFire", itemStack, player, this, hitResult);
 				}
 			}
 		} catch (Exception e) {

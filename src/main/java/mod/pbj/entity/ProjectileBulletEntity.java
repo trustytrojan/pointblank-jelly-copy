@@ -54,20 +54,20 @@ public class ProjectileBulletEntity extends Projectile {
 	public float headshotMultiplier = 1.0f;
 	public ItemStack gunStack;
 	public static TagKey<Block> PASSABLE = BlockTags.create(ResourceLocation.fromNamespaceAndPath("pointblank", "passable"));
-        public static TagKey<Block> BREAKABLE = BlockTags.create(ResourceLocation.fromNamespaceAndPath("pointblank", "breakable"));
-        private static final EntityDataAccessor<Float> DATA_GRAVITY = SynchedEntityData.defineId(ProjectileBulletEntity.class, EntityDataSerializers.FLOAT);
+	public static TagKey<Block> BREAKABLE = BlockTags.create(ResourceLocation.fromNamespaceAndPath("pointblank", "breakable"));
+	private static final EntityDataAccessor<Float> DATA_GRAVITY = SynchedEntityData.defineId(ProjectileBulletEntity.class, EntityDataSerializers.FLOAT);
 
-        public void setBulletGravity(float gravity) {
-			this.entityData.set(DATA_GRAVITY, gravity);
-			// Enhanced logging: track gravity assignments server-side
-			if (this.level() != null && !this.level().isClientSide && LOGGER.isDebugEnabled()) {
-				LOGGER.debug("[PBJ] Bullet gravity set: id={}, corrId={}, gravity={}", this.getId(), this.correlationId, gravity);
-			}
-        }
+	public void setBulletGravity(float gravity) {
+		this.entityData.set(DATA_GRAVITY, gravity);
+		// Enhanced logging: track gravity assignments server-side
+		if (this.level() != null && !this.level().isClientSide && LOGGER.isDebugEnabled()) {
+			LOGGER.debug("[PBJ] Bullet gravity set: id={}, corrId={}, gravity={}", this.getId(), this.correlationId, gravity);
+		}
+	}
 
-        public float getBulletGravity() {
-			return this.entityData.get(DATA_GRAVITY);
-        }
+	public float getBulletGravity() {
+		return this.entityData.get(DATA_GRAVITY);
+	}
 
 	public ProjectileBulletEntity(Level world) {
 		super(TYPE, world);
@@ -112,12 +112,7 @@ public class ProjectileBulletEntity extends Projectile {
 	}
 
 	public boolean shouldRenderAtSqrDistance(double pDistance) {
-		double d0 = this.getBoundingBox().getSize() * 4.0D;
-		if (Double.isNaN(d0)) {
-			d0 = 4.0D;
-		}
-
-		d0 *= 64.0D;
+		double d0 = 512.0D;
 		return pDistance < d0 * d0;
 	}
 
@@ -128,8 +123,8 @@ public class ProjectileBulletEntity extends Projectile {
 
 	@Override
 	public void tick() {
-		Entity entity = this.getOwner();
-		if (this.level().isClientSide || (entity == null || !entity.isRemoved()) && this.level().hasChunkAt(this.blockPosition())) {
+		Entity owner = this.getOwner();
+		if (this.level().isClientSide || (owner == null || !owner.isRemoved()) && this.level().hasChunkAt(this.blockPosition())) {
 			super.tick();
 
 			HitResult hitresult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
@@ -174,7 +169,7 @@ public class ProjectileBulletEntity extends Projectile {
 		} else {
 			this.discard();
 		}
-        }
+	}
 
 	public ProjectileBulletEntity(
 		LivingEntity shooter,
